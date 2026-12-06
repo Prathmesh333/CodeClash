@@ -259,6 +259,8 @@ describe('settlement integrity', () => {
     const leaderboard = await arena.call(b, '/leaderboard');
     assert.equal(leaderboard.status, 200);
     const players = leaderboard.body.players;
+    assert.ok(players.some((p: { id: string }) => p.id === b.id));
+    assert.ok(players.every((p: { games_played: number }) => p.games_played > 0));
     const ratings = players.map((p: any) => p.rating);
     assert.deepEqual(ratings, [...ratings].sort((x: number, y: number) => y - x), 'leaderboard is ordered by rating descending');
     for (let index = 1; index < players.length; index += 1) {

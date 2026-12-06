@@ -147,7 +147,7 @@ const application = {
         return json({
           players: (
             await env.DB.prepare(
-              'SELECT id,username,avatar_color,rating,wins,losses,draws,games_played,public_profile FROM users WHERE profile_complete=1 ORDER BY rating DESC,id LIMIT 50 OFFSET ?',
+              'SELECT id,username,avatar_color,rating,wins,losses,draws,games_played,public_profile FROM users WHERE profile_complete=1 AND games_played>0 ORDER BY rating DESC,id LIMIT 50 OFFSET ?',
             )
               .bind(offset)
               .all()
