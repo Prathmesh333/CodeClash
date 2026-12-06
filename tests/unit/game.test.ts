@@ -182,3 +182,61 @@ describe('exact output comparison', () => {
     expect(normalizeOutput('1 ')).not.toBe('1');
   });
 });
+
+describe('partial scoring settlement', () => {
+  const scored = (
+    id: string,
+    player: string,
+    time: number,
+    points: number,
+    verdict: Submission['verdict'] = 'WA',
+  ): Submission => ({
+    ...sub(id, player, time, verdict),
+    score: { version: 1, points, groups: [] },
+  });
+  it('uses the best single eligible submission and waits for on-time results', () => {
+    const g = game();
+    g.scoringVersion = 1;
+    g.submissions = [
+      scored('a1', 'a', 100, 30),
+      scored('a2', 'a', 200, 30),
+      scored('b1', 'b', 300, 40),
+      scored('a3', 'a', 9999, 0, 'PENDING'),
+      scored('late', 'a', 10000, 100, 'AC'),
+    ];
+    resolve(g, 10000);
+    expect(g.phase).toBe('RESOLVING');
+    g.submissions[3].verdict = 'WA';
+    resolve(g, 10100);
+    expect(g.outcome).toMatchObject({ winnerId: 'b', rated: true, scores: [30, 40] });
+  });
+  it('makes a positive tie a draw and two zero scores unrated', () => {
+    for (const points of [0, 30]) {
+      const g = game();
+      g.scoringVersion = 1;
+      g.submissions = [scored('a', 'a', 100, points), scored('b', 'b', 200, points)];
+      resolve(g, 10000);
+      expect(g.outcome).toMatchObject({
+        winnerId: null,
+        rated: points > 0,
+        scores: [points, points],
+      });
+    }
+  });
+  it('does not award Elo if an eligible result remains unavailable', () => {
+    const g = game();
+    g.scoringVersion = 1;
+    g.submissions = [scored('a', 'a', 80, 60), scored('b', 'b', 90, 0, 'JUDGE_ERROR')];
+    resolve(g, 10000);
+    resolve(g, 10000 + RULES.resolution);
+    expect(g.phase).toBe('NO_CONTEST');
+    expect(g.outcome?.rated).toBe(false);
+  });
+  it('preserves an early fully accepted win', () => {
+    const g = game();
+    g.scoringVersion = 1;
+    g.submissions = [scored('a', 'a', 80, 60), scored('b', 'b', 90, 100, 'AC')];
+    resolve(g, 100);
+    expect(g.outcome).toMatchObject({ winnerId: 'b', rated: true, scores: [60, 100], solveTimeMs: 90 });
+  });
+});

@@ -14,6 +14,7 @@ import type { User } from '../../../packages/shared/game';
 import { rank } from '../../../packages/shared/game';
 import type { Snapshot } from '../../../packages/protocol';
 import { api } from './api';
+const scoringGroupLabels = { small: 'Small inputs', edge: 'Edge cases', full: 'Full constraints' };
 const Practice = lazy(() => import('./Practice'));
 const CodeEditor = lazy(() => import('./CodeEditor'));
 type Health = {
@@ -940,6 +941,18 @@ function MatchView({
                 <p>
                   {game.outcome?.reason} {game.settled ? 'Result saved.' : 'Saving result…'}
                 </p>
+                {game.outcome?.scores && (
+                  <p>
+                    {game.players
+                      .map(
+                        (player, index) => `${player.username} ${game.outcome!.scores![index]}/100`,
+                      )
+                      .join(' · ')}
+                  </p>
+                )}
+                {game.outcome?.solveTimeMs !== undefined && (
+                  <p>First full solve in {Math.floor(game.outcome.solveTimeMs / 1000)} seconds.</p>
+                )}
               </div>
               <div className="result-actions">
                 <button className="button primary" onClick={onLeave}>
@@ -994,6 +1007,13 @@ function MatchView({
                       </div>
                       <h2>{game.problem.title}</h2>
                       <p>{game.problem.statement}</p>
+                      {game.scoringVersion === 1 && (
+                        <p>
+                          Small inputs: 30 points. Edge cases: 30 points. Full constraints: 40
+                          points. The first full solve wins. Otherwise, your best submission counts
+                          at the deadline.
+                        </p>
+                      )}
                       <h3>Input</h3>
                       <p>{game.problem.inputFormat}</p>
                       <h3>Output</h3>
@@ -1041,8 +1061,21 @@ function MatchView({
                               <span>
                                 {s.kind === 'run' ? 'Public examples' : 'Hidden tests'} ·{' '}
                                 {new Date(s.receiptMs).toLocaleTimeString()}
+                                {s.score ? ` · ${s.score.points}/100 points` : ''}
                               </span>
                             </div>
+                            {s.score && (
+                              <p>
+                                {s.score.groups
+                                  .map(
+                                    (group) =>
+                                      scoringGroupLabels[group.id] +
+                                      ': ' +
+                                      (group.verdict === 'AC' ? 'passed' : group.verdict),
+                                  )
+                                  .join(' · ')}
+                              </p>
+                            )}
                             {s.output && <pre>{s.output}</pre>}
                           </article>
                         ))

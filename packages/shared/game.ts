@@ -1,3 +1,5 @@
+import type { SubmissionScore } from './scoring';
+
 export type Verdict = 'PENDING' | 'AC' | 'WA' | 'RE' | 'TLE' | 'MLE' | 'OLE' | 'JUDGE_ERROR';
 export type Phase =
   'WAITING_READY' | 'COUNTDOWN' | 'ACTIVE' | 'RESOLVING' | 'FINISHED' | 'NO_CONTEST' | 'CANCELLED';
@@ -30,8 +32,15 @@ export type Submission = {
   output?: string;
   runtimeMs?: number;
   auditPending?: boolean;
+  score?: SubmissionScore;
 };
-export type Outcome = { winnerId: string | null; reason: string; rated: boolean };
+export type Outcome = {
+  winnerId: string | null;
+  reason: string;
+  rated: boolean;
+  scores?: [number, number];
+  solveTimeMs?: number;
+};
 export type Game = {
   id: string;
   players: [Player, Player];
@@ -42,6 +51,7 @@ export type Game = {
   problemId: string;
   mode: 'ranked' | 'unrated' | 'casual';
   revision: number;
+  scoringVersion?: 1;
   submissions: Submission[];
   resolutionAt?: number;
   cutoff?: number;
@@ -121,16 +131,26 @@ export function finish(
   winnerId: string | null,
   reason: string,
   phase: Phase = 'FINISHED',
+  scores?: [number, number],
+  solveTimeMs?: number,
 ) {
   if (terminal(g)) return;
   g.phase = phase;
   g.finishedAt = now;
-  g.outcome = { winnerId, reason, rated: g.mode === 'ranked' && phase === 'FINISHED' };
+  g.outcome = {
+    winnerId,
+    reason,
+    rated: g.mode === 'ranked' && phase === 'FINISHED',
+    ...(scores ? { scores } : {}),
+    ...(solveTimeMs === undefined ? {} : { solveTimeMs }),
+  };
   g.revision++;
 }
 export function resolve(g: Game, now: number) {
   if (terminal(g) || !['ACTIVE', 'RESOLVING'].includes(g.phase)) return;
-  const subs = g.submissions.filter((s) => s.kind === 'submit');
+  const subs = g.submissions.filter(
+    (s) => s.kind === 'submit' && s.receiptMs < (g.endsAt ?? Infinity),
+  );
   const accepted = subs
     .filter((s) => s.verdict === 'AC' && s.receiptMs <= (g.cutoff ?? Infinity))
     .sort((a, b) => a.receiptMs - b.receiptMs);
@@ -153,6 +173,21 @@ export function resolve(g: Game, now: number) {
       finish(g, now, null, 'Judge unavailable. No rating change.', 'NO_CONTEST');
     return;
   }
+  function pointsByPlayer(): [number, number] | undefined {
+    if (g.scoringVersion !== 1) return;
+    const best = (id: string) =>
+      subs.reduce(
+        (points, sub) =>
+          sub.userId === id &&
+          sub.receiptMs <= cutoff &&
+          sub.score?.version === 1 &&
+          !['PENDING', 'JUDGE_ERROR'].includes(sub.verdict)
+            ? Math.max(points, sub.score.points)
+            : points,
+        0,
+      );
+    return [best(g.players[0].id), best(g.players[1].id)];
+  }
   if (candidateTime !== undefined) {
     const winners = new Set(
       accepted.filter((s) => s.receiptMs === candidateTime).map((s) => s.userId),
@@ -162,12 +197,30 @@ export function resolve(g: Game, now: number) {
       now,
       winners.size === 1 ? accepted[0].userId : null,
       winners.size === 1 ? 'First accepted solution' : 'Accepted at the same time',
+      'FINISHED',
+      pointsByPlayer(),
+      g.startedAt === undefined ? undefined : Math.max(0, candidateTime - g.startedAt),
     );
   } else if (g.forfeits.length === 2)
     finish(g, now, null, 'Both players disconnected', 'NO_CONTEST');
   else if (g.forfeits.length === 1)
     finish(g, now, g.players.find((p) => p.id !== g.forfeits[0])!.id, 'Opponent forfeited');
-  else if (deadline) finish(g, now, null, 'Time expired. Neither player solved the problem.');
+  else if (deadline && g.scoringVersion === 1) {
+    const scores = pointsByPlayer()!;
+    if (!scores[0] && !scores[1])
+      finish(g, now, null, 'Time expired. Neither player scored points.', 'NO_CONTEST', scores);
+    else if (scores[0] === scores[1])
+      finish(g, now, null, 'Time expired with equal scores.', 'FINISHED', scores);
+    else
+      finish(
+        g,
+        now,
+        g.players[scores[0] > scores[1] ? 0 : 1].id,
+        'Time expired. Higher verified score wins.',
+        'FINISHED',
+        scores,
+      );
+  } else if (deadline) finish(g, now, null, 'Time expired. Neither player solved the problem.');
 }
 export function advance(g: Game, now: number) {
   if (terminal(g)) return;

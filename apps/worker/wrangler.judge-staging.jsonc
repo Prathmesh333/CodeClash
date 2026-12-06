@@ -1,0 +1,60 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "codeclash-judge-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "APP_ENV": "staging",
+    "APP_ORIGIN": "https://codeclash-judge-staging.shortlistd.workers.dev",
+    "JUDGE_ENABLED": "true",
+    "JUDGE_URL": "https://codeclash-judge-pilot.vercel.app/api/execute",
+    "CASUAL_WASM": "false",
+    "PARTIAL_SCORING": "true",
+    "RANKED_INVITE_ONLY": "true",
+    "TEST_EVIDENCE": "false"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "codeclash-judge-staging",
+      "database_id": "41eecb03-0893-41b8-ba89-6144f392473b",
+      "migrations_dir": "../../database/migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MATCHMAKER",
+        "class_name": "MatchmakerDO"
+      },
+      {
+        "name": "MATCHES",
+        "class_name": "MatchDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "MatchmakerDO",
+        "MatchDO"
+      ]
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "../../dist/web",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "none",
+    "html_handling": "auto-trailing-slash"
+  },
+  "workers_dev": true,
+  "account_id": "7447e0e5c2ec96ece6059c89855c639f"
+}

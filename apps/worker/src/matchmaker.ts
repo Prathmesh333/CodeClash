@@ -266,6 +266,7 @@ export class MatchmakerDO extends DurableObject<Env> {
           a.user.id,
           b.user.id,
           (a.user.rating + b.user.rating) / 2,
+          this.env.CASUAL_WASM !== 'true',
         );
         if (!problem) continue;
         const id = crypto.randomUUID();
@@ -294,11 +295,11 @@ export class MatchmakerDO extends DurableObject<Env> {
           : { state: 'IDLE' },
     );
   }
-  async pickProblem(a: string, b: string, rating: number) {
+  async pickProblem(a: string, b: string, rating: number, ranked = false) {
     const p = await this.env.DB.prepare(
-      "SELECT id FROM problems WHERE status='active' AND COALESCE(json_extract(public_json, '$.matchEligible'),1)=1 AND id NOT IN (SELECT problem_id FROM exposure WHERE user_id IN (?,?)) ORDER BY CASE WHEN json_extract(public_json, '$.difficulty')=? THEN 0 ELSE 1 END, RANDOM() LIMIT 1",
+      "SELECT id FROM problems WHERE status='active' AND COALESCE(json_extract(public_json, '$.matchEligible'),1)=1 AND (?=0 OR EXISTS (SELECT 1 FROM ranked_suites WHERE problem_id=problems.id AND problem_version=problems.version AND scoring_version=1)) AND id NOT IN (SELECT problem_id FROM exposure WHERE user_id IN (?,?)) ORDER BY CASE WHEN json_extract(public_json, '$.difficulty')=? THEN 0 ELSE 1 END, RANDOM() LIMIT 1",
     )
-      .bind(a, b, rating < 1400 ? 'Easy' : 'Medium')
+      .bind(ranked && this.env.PARTIAL_SCORING === 'true' ? 1 : 0, a, b, rating < 1400 ? 'Easy' : 'Medium')
       .first<{ id: string }>();
     return p?.id;
   }

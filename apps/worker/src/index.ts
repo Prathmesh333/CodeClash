@@ -1,3 +1,4 @@
+import { judgeConfigured } from './judge';
 import { arenaSuite } from '../../../packages/ai-arena';
 import { practice } from './practice';
 import { publicSeo, seoHead, prerenderFile } from '../../../packages/seo';
@@ -76,7 +77,7 @@ const application = {
         return json({
           ok: true,
           environment: env.APP_ENV,
-          judge: env.JUDGE_ENABLED === 'true' && !!env.JUDGE ? 'configured' : 'unavailable',
+          judge: judgeConfigured(env) ? 'configured' : 'unavailable',
           local: localRequest(req, env),
           casual: env.CASUAL_WASM === 'true',
           github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
@@ -222,11 +223,22 @@ const application = {
         );
         if (action === 'join' && env.APP_ENV !== 'local')
           assert(
-            env.CASUAL_WASM === 'true' || (env.JUDGE_ENABLED === 'true' && env.JUDGE),
+            env.CASUAL_WASM === 'true' || judgeConfigured(env),
             503,
             'JUDGE_UNAVAILABLE',
             'The arena is temporarily unavailable.',
           );
+        if (action === 'join' && env.RANKED_INVITE_ONLY === 'true' && env.CASUAL_WASM !== 'true') {
+          const invited = await env.DB.prepare('SELECT 1 FROM ranked_beta_invites WHERE user_id=?')
+            .bind(user.id)
+            .first();
+          assert(
+            invited,
+            403,
+            'RANKED_INVITE_REQUIRED',
+            'Ranked beta currently requires an invitation.',
+          );
+        }
         return await env.MATCHMAKER.get(env.MATCHMAKER.idFromName('alpha')).fetch('https://queue', {
           method: 'POST',
           body: JSON.stringify({ action, user }),
@@ -364,7 +376,9 @@ export default {
       );
     // Auth-dependent redirects and documents must never be shared by a cache.
     const path = new URL(req.url).pathname;
-    if (
+    if (env.RANKED_INVITE_ONLY === 'true')
+      protectedResponse.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    else if (
       path.startsWith('/api/') ||
       path.startsWith('/app') ||
       path.startsWith('/prerender/') ||

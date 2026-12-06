@@ -9,7 +9,7 @@ export default {
   if(env.ISOLATION_VERIFIED!=='true')return Response.json({verdict:'JUDGE_ERROR',message:'Isolation verification required.'},{status:503});
   if(req.method!=='POST'||new URL(req.url).pathname!=='/execute')return new Response('Not found',{status:404});
   const job=await req.json() as Job;
-  if(!/^[\w-]{1,80}$/.test(job.id)||!Number.isSafeInteger(job.attempt)||!['run','submit'].includes(job.kind)||typeof job.source!=='string'||new TextEncoder().encode(job.source).length>65536||!Array.isArray(job.tests)||job.tests.length>100)return new Response('Invalid job',{status:400});
+  if(!/^[\w-]{1,80}$/.test(job.id)||!Number.isSafeInteger(job.attempt)||!['run','submit'].includes(job.kind)||typeof job.source!=='string'||new TextEncoder().encode(job.source).length>65536||!Array.isArray(job.tests)||job.tests.length===0||job.tests.length>100)return new Response('Invalid job',{status:400});
   let runtimeMs=0;let output='';const start=Date.now();
   const sandbox=getSandbox(env.Sandbox,`${job.id}-${job.attempt}`,{sleepAfter:'30s'});
   try {

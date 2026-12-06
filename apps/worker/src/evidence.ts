@@ -1,3 +1,4 @@
+import { judgeConfigured } from './judge';
 // Read-only test evidence. Enabled only when APP_ENV=local, TEST_EVIDENCE=true and the caller is a
 // local request, so it cannot exist in staging or production. It exposes invariant counters and
 // projection rows for automated assertions; it never exposes source code, session tokens or secrets.
@@ -18,7 +19,7 @@ export async function testState(env: Env) {
     ),
     all(
       env,
-      'SELECT id,match_id,user_id,idempotency_key,kind,language,source_hash,verdict,receipt_ms,receipt_seq,runtime_ms FROM submissions ORDER BY receipt_ms LIMIT 500',
+      'SELECT id,match_id,user_id,idempotency_key,kind,language,source_hash,verdict,receipt_ms,receipt_seq,runtime_ms,score_json FROM submissions ORDER BY receipt_ms LIMIT 500',
     ),
     all(
       env,
@@ -46,7 +47,7 @@ export async function testState(env: Env) {
   return json({
     ok: true,
     environment: env.APP_ENV,
-    judgeConfigured: env.JUDGE_ENABLED === 'true' && Boolean(env.JUDGE),
+    judgeConfigured: judgeConfigured(env),
     users,
     matches,
     submissions,
