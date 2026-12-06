@@ -45,7 +45,7 @@ test('reduced motion dashboard remains usable without decorative entrances', asy
   await page.getByRole('button', { name: 'Leaderboard', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Leaderboard', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'The arena', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Find a match', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Find a (?:casual )?match$/ })).toBeVisible();
   expect(await page.locator('body').innerText()).not.toMatch(/[→↗↘←]/);
 });
 

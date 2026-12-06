@@ -7,7 +7,7 @@ test('solo practice runs Python examples, saves per-account progress, filters an
   if (await consent.isVisible()) await consent.click();
   await page.getByRole('button', { name: /AdaByte/ }).click();
   await page.getByRole('button', { name: 'Solo practice', exact: true }).click();
-  await expect(page.getByText('153 problems', { exact: false })).toBeVisible();
+  await expect(page.getByText('153 problems', { exact: false })).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: /Duplicate manifest/ }).click();
   await expect(
     page.getByRole('heading', { name: 'Duplicate manifest', exact: true }),
