@@ -98,8 +98,10 @@ export default function LegalPage({ pathname }: { pathname?: string } = {}) {
               <p>
                 Your connection contributes to an aggregate online count while signed in. We do not
                 display a list of online accounts. Your username, avatar color, rating, and
-                statistics may appear in matches and the public leaderboard. Match participants can
-                see their shared result. Your bio is currently shown in your own profile editor.
+                statistics may appear in matches and the leaderboard. Match participants can
+                see their shared result. If you publish your player profile, anyone can find it by
+                username and see your bio, statistics, activity by day and recent practice and
+                match summaries. You can change your profile visibility at any time.
                 Local Python code drafts and browser execution output stay on your device unless you
                 deliberately send them to a server feature.
               </p>

@@ -7,6 +7,7 @@ import { requestEmail, verifyEmail } from './email-auth';
 import { assert, ApiError, body, hash, json, localRequest, rateLimit, type Env } from './env';
 import { cookie, currentUser, google, github, loginLocal, logout } from './auth';
 import { testState } from './evidence';
+import { playerProfile, searchPlayers } from './players';
 import type { Game, User } from '../../../packages/shared/game';
 export { MatchmakerDO } from './matchmaker';
 export { MatchDO } from './match';
@@ -22,6 +23,16 @@ const application = {
     }
     try {
       if (!path.startsWith('/api/')) {
+        if (/^\/(?:players|u\/[A-Za-z][A-Za-z0-9_]{2,19})\/$/.test(path))
+          return Response.redirect(new URL(path.slice(0, -1) + url.search, url).toString(), 308);
+        if (
+          (path === '/players' || /^\/u\/[A-Za-z][A-Za-z0-9_]{2,19}$/.test(path)) &&
+          ['GET', 'HEAD'].includes(req.method)
+        ) {
+          return env.ASSETS
+            ? await env.ASSETS.fetch(new Request(new URL('/', url), req))
+            : new Response('Start the Vite frontend on port 5173.');
+        }
         const publicPages = Object.keys(publicSeo);
         const isDocument =
           publicPages.includes(path) ||
@@ -106,6 +117,11 @@ const application = {
       if (path === '/api/auth/email/verify' && ['GET', 'POST'].includes(req.method))
         return await verifyEmail(req, env);
       if (path === '/api/auth/logout' && req.method === 'POST') return await logout(req, env);
+      if (path === '/api/players' && req.method === 'GET')
+        return await searchPlayers(env, url.searchParams.get('q') ?? '');
+      const publicPlayer = path.match(/^\/api\/players\/([^/]+)$/);
+      if (publicPlayer && req.method === 'GET')
+        return await playerProfile(env, publicPlayer[1]);
       const user = await currentUser(req, env);
       if (path === '/api/me')
         return json({
@@ -130,7 +146,7 @@ const application = {
         return json({
           players: (
             await env.DB.prepare(
-              'SELECT id,username,avatar_color,rating,wins,losses,draws,games_played FROM users WHERE profile_complete=1 ORDER BY rating DESC,id LIMIT 50 OFFSET ?',
+              'SELECT id,username,avatar_color,rating,wins,losses,draws,games_played,public_profile FROM users WHERE profile_complete=1 ORDER BY rating DESC,id LIMIT 50 OFFSET ?',
             )
               .bind(offset)
               .all()
@@ -191,6 +207,22 @@ const application = {
             }),
           },
         );
+      if (path === '/api/profile/activity' && req.method === 'GET')
+        return await playerProfile(env, user.username, user.id);
+      if (path === '/api/profile/visibility' && req.method === 'POST') {
+        const { publicProfile } = await body(req, 1024);
+        assert(typeof publicProfile === 'boolean', 400, 'INVALID_VISIBILITY', 'Choose public or private.');
+        assert(
+          !publicProfile || user.profile_complete === 1,
+          409,
+          'PROFILE_REQUIRED',
+          'Choose a username before publishing your profile.',
+        );
+        await env.DB.prepare('UPDATE users SET public_profile=? WHERE id=?')
+          .bind(Number(publicProfile), user.id)
+          .run();
+        return json({ publicProfile });
+      }
       if (path === '/api/matches')
         return json({
           matches: (
@@ -344,10 +376,10 @@ export default {
         : '';
       let html = await response.text();
       const documentPath = new URL(req.url).pathname;
-      if (documentPath === '/app')
+      if (documentPath === '/app' || documentPath === '/players' || documentPath.startsWith('/u/'))
         html = html
           .replace(/<!--prerender:start-->[\s\S]*?<!--prerender:end-->/, '')
-          .replace(/<!--seo:start-->[\s\S]*?<!--seo:end-->/, seoHead('/app', env.APP_ORIGIN));
+          .replace(/<!--seo:start-->[\s\S]*?<!--seo:end-->/, seoHead(documentPath, env.APP_ORIGIN));
       html = html
         .replace('</body>', beacon + '</body>')
         .replace('<head>', `<head><meta name="csp-nonce" content="${nonce}">`)
@@ -381,6 +413,8 @@ export default {
     else if (
       path.startsWith('/api/') ||
       path.startsWith('/app') ||
+      path === '/players' ||
+      path.startsWith('/u/') ||
       path.startsWith('/prerender/') ||
       ['/login', '/register'].includes(path)
     )

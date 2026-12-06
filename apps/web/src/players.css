@@ -1,0 +1,328 @@
+.players-page {
+  min-height: 100dvh;
+  background: var(--cc-bg);
+  color: var(--cc-text);
+}
+
+.players-header,
+.players-main {
+  width: min(100% - 40px, 1072px);
+  margin-inline: auto;
+}
+
+.players-header {
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  border-bottom: 1px solid var(--cc-border);
+}
+
+.players-header nav,
+.player-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+
+.players-header nav a:hover,
+.player-name-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.players-main {
+  min-height: 60vh;
+  padding: clamp(24px, 5vw, 54px) 0;
+}
+
+.player-content {
+  display: grid;
+  gap: 16px;
+  max-width: 1072px;
+  margin-inline: auto;
+  color: var(--cc-text);
+}
+
+.player-panel {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 25px);
+  border: 1px solid var(--cc-border);
+  border-radius: 14px;
+  background: var(--cc-surface);
+  color: var(--cc-text);
+}
+
+.player-panel h1 {
+  font-size: clamp(29px, 5vw, 44px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.player-panel h2 {
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.player-panel p,
+.player-stats dt,
+.player-stats span,
+.player-recent span,
+.player-recent time {
+  color: var(--cc-muted);
+}
+
+.player-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.player-identity-details {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.player-identity-details p:empty {
+  display: none;
+}
+.player-identity-details p {
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+.player-visibility-note {
+  flex-basis: 100%;
+}
+.player-identity .player-avatar {
+  width: 62px;
+  height: 62px;
+  font-size: 20px;
+}
+
+.player-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.player-stats dt {
+  font-size: 0.9rem;
+}
+.player-stats dd {
+  margin: 3px 0;
+  font: 650 clamp(17px, 3vw, 25px) var(--display);
+}
+
+.player-panel-heading {
+  display: flex;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.player-active-count {
+  font-weight: 650;
+}
+.player-calendar-scroll {
+  overflow-x: auto;
+  padding: 5px;
+  margin-inline: -5px;
+}
+
+.player-calendar {
+  --calendar-day: clamp(9px, calc((100cqw - 250px) / 54), 15px);
+  --calendar-gap: 3px;
+  display: grid;
+  grid-template-columns: 28px max-content;
+  gap: 5px 7px;
+  width: max-content;
+  margin-inline: auto;
+}
+
+.player-calendar-scroll {
+  container-type: inline-size;
+}
+
+.player-months {
+  grid-column: 2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--calendar-day);
+  gap: var(--calendar-gap);
+  min-height: 15px;
+}
+
+.player-months span,
+.player-weekdays {
+  font-size: 11px;
+  color: var(--cc-muted);
+}
+
+.player-weekdays {
+  display: grid;
+  grid-template-rows: repeat(7, var(--calendar-day));
+  gap: var(--calendar-gap);
+  align-items: center;
+}
+
+.player-weekdays span:nth-child(2) {
+  grid-row: 3;
+}
+.player-weekdays span:nth-child(3) {
+  grid-row: 5;
+}
+
+.player-calendar-days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, var(--calendar-day));
+  grid-auto-columns: var(--calendar-day);
+  gap: var(--calendar-gap);
+}
+
+.player-calendar-days button,
+.player-activity-legend i {
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--cc-text) 12%, transparent);
+  background: var(--cc-surface-2);
+}
+
+.player-calendar-days [data-level='1'],
+.player-activity-legend [data-level='1'] {
+  background: #bedc8e;
+}
+.player-calendar-days [data-level='2'],
+.player-activity-legend [data-level='2'] {
+  background: #91c64b;
+}
+.player-calendar-days [data-level='3'],
+.player-activity-legend [data-level='3'] {
+  background: #76b900;
+}
+.player-calendar-days [data-level='4'],
+.player-activity-legend [data-level='4'] {
+  background: #467d05;
+}
+
+:root[data-theme-mode='dark'] :is(.player-calendar-days, .player-activity-legend) [data-level='1'] {
+  background: #374d27;
+}
+:root[data-theme-mode='dark'] :is(.player-calendar-days, .player-activity-legend) [data-level='2'] {
+  background: #557f27;
+}
+:root[data-theme-mode='dark'] :is(.player-calendar-days, .player-activity-legend) [data-level='4'] {
+  background: #b5ea55;
+}
+
+.player-calendar-days button:is(:hover, [aria-pressed='true'], :focus-visible) {
+  outline: 1px solid var(--cc-text);
+  outline-offset: 1px;
+}
+
+.player-calendar-footer,
+.player-activity-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cc-muted);
+}
+
+.player-calendar-footer {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.player-activity-legend i {
+  width: 11px;
+}
+.player-empty {
+  margin-top: 14px;
+}
+
+.player-recent,
+.player-search-results {
+  padding: 0;
+  margin: 10px 0 0;
+  list-style: none;
+}
+
+.player-recent li,
+.player-search-results a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 55px;
+  padding: 10px 0;
+  border-top: 1px solid var(--cc-border);
+}
+
+.player-recent li {
+  justify-content: space-between;
+}
+.player-recent li div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.player-recent li span {
+  display: block;
+}
+.player-recent time {
+  white-space: nowrap;
+}
+.player-search-results a > span:last-child {
+  margin-left: auto;
+  color: var(--cc-muted);
+}
+.player-search-results a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.player-search {
+  margin-top: 16px;
+}
+.player-search label {
+  display: block;
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+.player-search > div {
+  display: flex;
+  gap: 8px;
+}
+.player-search input,
+.player-share-input {
+  width: 100%;
+  min-width: 0;
+  color: var(--cc-text);
+  background: var(--cc-bg);
+  border: 1px solid var(--cc-border-strong);
+  padding: 9px 12px;
+  border-radius: 8px;
+  font: inherit;
+}
+
+@media (max-width: 600px) {
+  .players-header {
+    padding-block: 10px;
+  }
+  .player-calendar-scroll {
+    direction: rtl;
+  }
+  .player-calendar {
+    direction: ltr;
+  }
+  .player-stats {
+    gap: 8px;
+  }
+}

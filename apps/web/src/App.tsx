@@ -12,11 +12,15 @@ import { usePythonRun, PythonResults } from './python/usePythonRun';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from '../../../packages/shared/game';
 import { rank } from '../../../packages/shared/game';
+import { playerPath } from '../../../packages/shared/players';
 import type { Snapshot } from '../../../packages/protocol';
 import { api } from './api';
 const scoringGroupLabels = { small: 'Small inputs', edge: 'Edge cases', full: 'Full constraints' };
 const Practice = lazy(() => import('./Practice'));
 const CodeEditor = lazy(() => import('./CodeEditor'));
+const PlayerProfileView = lazy(() =>
+  import('./Players').then((module) => ({ default: module.PlayerProfileView })),
+);
 type Health = {
   local: boolean;
   judge: string;
@@ -38,10 +42,12 @@ type History = {
   finished_at: number;
   outcome_json: string;
 };
-type Page = 'arena' | 'leaderboard' | 'history' | 'practice' | 'settings';
+type Page = 'arena' | 'leaderboard' | 'history' | 'practice' | 'settings' | 'profile';
 function pageFromUrl(): Page {
   const view = new URL(location.href).searchParams.get('view');
-  return ['leaderboard', 'history', 'practice'].includes(view ?? '') ? (view as Page) : 'arena';
+  return ['leaderboard', 'history', 'practice', 'profile'].includes(view ?? '')
+    ? (view as Page)
+    : 'arena';
 }
 const icons = {
   arena: (
@@ -146,7 +152,7 @@ export default function App() {
     [busy, setBusy] = useState(false);
   const [queue, setQueue] = useState<Queue>({ state: 'IDLE' }),
     [matchId, setMatchId] = useState<string | null>(sessionStorage.getItem('matchId'));
-  const [players, setPlayers] = useState<User[]>([]),
+  const [players, setPlayers] = useState<(User & { public_profile?: number })[]>([]),
     [history, setHistory] = useState<History[]>([]);
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -166,6 +172,7 @@ export default function App() {
             leaderboard: 'Leaderboard',
             history: 'Match history',
             settings: 'Settings',
+            profile: 'Profile',
           }[page];
     document.title =
       !user && location.pathname === '/'
@@ -257,7 +264,7 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     if (page === 'leaderboard')
-      api<{ players: User[] }>('/leaderboard')
+      api<{ players: (User & { public_profile?: number })[] }>('/leaderboard')
         .then((r) => setPlayers(r.players))
         .catch((e) => setError(e.message));
     if ((page === 'history' || (page === 'arena' && !matchId)) && user)
@@ -367,6 +374,10 @@ export default function App() {
       {settingsOpen && (
         <Settings
           onClose={() => setSettingsOpen(false)}
+          viewProfile={() => {
+            setSettingsOpen(false);
+            setPage('profile');
+          }}
           user={user}
           busy={busy}
           editProfile={() => setProfileOpen(true)}
@@ -427,6 +438,13 @@ export default function App() {
               <span className="spinner" />
               Connecting to the arena…
             </div>
+          ) : page === 'profile' ? (
+            <Suspense fallback={<BrandSpinner label="Loading profile…" />}>
+              <PlayerProfileView
+                key={JSON.stringify([user.id, user.username, user.bio, user.avatar_color, user.profile_complete])}
+                editProfile={() => setProfileOpen(true)}
+              />
+            </Suspense>
           ) : page === 'practice' ? (
             <Suspense fallback={<BrandSpinner label="Loading practice…" />}>
               <Practice userId={user.id} />
@@ -463,6 +481,7 @@ export default function App() {
               <p className="page-intro">
                 Verified ranked play is in development. Casual matches do not affect ratings.
               </p>
+              <a className="button secondary" href="/players">Find players</a>
               <div className="table-card">
                 <table>
                   <thead>
@@ -482,7 +501,9 @@ export default function App() {
                           <span className={`avatar inline avatar-${p.avatar_color ?? 'blue'}`}>
                             {p.username.slice(0, 2).toUpperCase()}
                           </span>
-                          {p.username}
+                          {p.public_profile === 1 ? (
+                            <a className="player-name-link" href={playerPath(p.username)}>{p.username}</a>
+                          ) : p.username}
                           {p.id === user?.id && <span className="you-tag">YOU</span>}
                         </td>
                         <td>{rank(p.rating)}</td>

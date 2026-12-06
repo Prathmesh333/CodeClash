@@ -1,6 +1,6 @@
 import { after, before, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { startArena, pairUp, waitFor, testState, type Arena } from './harness.ts';
+import { startArena, waitFor, testState, type Arena } from './harness.ts';
 let arena: Arena;
 before(
   async () => {
@@ -16,10 +16,14 @@ it('browser reports end casual matches without modifying ratings or ranked stati
     b = await arena.signIn('bob'),
     outsider = await arena.signIn('cora');
   const before = await testState(arena);
-  const { matchId, snapshot } = await pairUp(arena, a, b);
+  await arena.call(a, '/matchmaking/join', {});
+  const { body: { matchId } } = await arena.call(b, '/matchmaking/join', {});
+  assert.ok(matchId);
+  const { body: snapshot } = await arena.call(a, `/match/${matchId}`);
   assert.equal(snapshot.mode, 'casual');
   assert.equal((await arena.call(a, `/match/${matchId}/claim`, {})).status, 409);
   assert.equal((await arena.call(outsider, `/match/${matchId}/claim`, {})).status, 403);
+  for (const player of [a, b]) await arena.call(player, `/match/${matchId}/ready`, {});
   await waitFor(arena, a, matchId, (s) => s.phase === 'ACTIVE');
   assert.equal(
     (
@@ -43,6 +47,13 @@ it('browser reports end casual matches without modifying ratings or ranked stati
   assert.deepEqual(after.users, before.users);
   assert.equal(after.ratingEvents.length, 0);
   assert.equal(after.settlements.filter((s) => s.match_id === matchId).length, 1);
+  const activity = (await arena.call(a, '/profile/activity')).body.profile;
+  assert.equal(activity.matchesPlayed, 1);
+  assert.equal(activity.rankedMatches, 0);
+  assert.equal(activity.rank, null);
+  assert.deepEqual(activity.activity.days, [{ date: activity.activity.through, count: 1 }]);
+  assert.equal(activity.recent[0].kind, 'casual');
+  assert.equal(activity.recent[0].result, finished.outcome?.winnerId === a.id ? 'Won' : 'Lost');
   const history = await arena.call(a, '/matches');
   assert.ok(
     history.body.matches.some(
