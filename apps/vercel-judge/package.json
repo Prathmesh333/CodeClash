@@ -8,5 +8,8 @@
   "dependencies": {
     "@vercel/sandbox": "3.9.1",
     "codeclash": "file:../.."
+  },
+  "overrides": {
+    "zod": "4.6.6"
   }
 }
