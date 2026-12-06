@@ -81,7 +81,7 @@ export default function Dashboard({
             {unavailable
               ? 'Matchmaking is unavailable while the code judge is being configured.'
               : ranked
-                ? 'Ranked beta uses a server judge and updates your rating. Queue capacity and the problem pool are limited.'
+                ? 'Ranked beta uses a server judge and updates your rating. Submissions can wait for a judge slot during busy periods.'
                 : casual
                 ? 'Casual results are unverified and do not change your rating.'
                 : 'Run public examples in your browser. Verified judging is in development.'}

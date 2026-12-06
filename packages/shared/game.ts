@@ -29,6 +29,8 @@ export type Submission = {
   verdict: Verdict;
   attempt: number;
   leaseUntil?: number;
+  judgeCapacityDelayed?: boolean;
+  waitingForJudge?: boolean;
   output?: string;
   runtimeMs?: number;
   auditPending?: boolean;
@@ -68,6 +70,7 @@ export const RULES = {
   readyTimeout: 20_000,
   grace: 30_000,
   resolution: 60_000,
+  queuedResolution: 360_000,
   queueTimeout: 120_000,
 };
 export const terminal = (g: Game) => ['FINISHED', 'NO_CONTEST', 'CANCELLED'].includes(g.phase);
@@ -165,11 +168,12 @@ export function resolve(g: Game, now: number) {
     g.cutoff ?? Infinity,
     (g.endsAt ?? Infinity) - 1,
   );
+  g.cutoff = cutoff;
   const unresolved = subs.some(
     (s) => s.receiptMs <= cutoff && ['PENDING', 'JUDGE_ERROR'].includes(s.verdict),
   );
   if (unresolved) {
-    if (now >= g.resolutionAt + RULES.resolution)
+    if (now >= resolutionDeadline(g)!)
       finish(g, now, null, 'Judge unavailable. No rating change.', 'NO_CONTEST');
     return;
   }
@@ -222,6 +226,16 @@ export function resolve(g: Game, now: number) {
       );
   } else if (deadline) finish(g, now, null, 'Time expired. Neither player solved the problem.');
 }
+
+export function resolutionDeadline(g: Game) {
+  if (g.resolutionAt === undefined) return;
+  const waitedForSlot = g.submissions.some(
+    (s) => s.kind === 'submit' && s.receiptMs <= (g.cutoff ?? Infinity) && s.judgeCapacityDelayed &&
+      (s.verdict === 'PENDING' || s.verdict === 'JUDGE_ERROR'),
+  );
+  return g.resolutionAt + (waitedForSlot ? RULES.queuedResolution : RULES.resolution);
+}
+
 export function advance(g: Game, now: number) {
   if (terminal(g)) return;
   if (g.phase === 'WAITING_READY' && now >= g.createdAt + RULES.readyTimeout)
@@ -231,7 +245,7 @@ export function advance(g: Game, now: number) {
     g.players.forEach((p) => (p.lastSeen = now));
     g.revision++;
   }
-  if (['ACTIVE', 'RESOLVING'].includes(g.phase)) {
+  if (g.phase === 'ACTIVE') {
     const expired = g.players.filter(
       (p) => now >= p.lastSeen + RULES.grace && p.lastSeen + RULES.grace < (g.endsAt ?? Infinity),
     );
@@ -239,6 +253,6 @@ export function advance(g: Game, now: number) {
       g.cutoff ??= Math.min(...expired.map((p) => p.lastSeen + RULES.grace));
       g.forfeits = [...new Set([...g.forfeits, ...expired.map((p) => p.id)])];
     }
-    resolve(g, now);
   }
+  if (g.phase === 'ACTIVE' || g.phase === 'RESOLVING') resolve(g, now);
 }

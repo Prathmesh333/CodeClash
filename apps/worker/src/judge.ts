@@ -7,8 +7,9 @@ export function judgeConfigured(env: Env): boolean {
   );
 }
 
-export async function executeJudge(env: Env, body: string, signal: AbortSignal) {
-  if (env.JUDGE) return env.JUDGE.fetch('https://judge/execute', { method: 'POST', body, signal });
+export async function executeJudge(env: Env, buildBody: () => Promise<string>, signal: AbortSignal) {
+  if (env.JUDGE)
+    return env.JUDGE.fetch('https://judge/execute', { method: 'POST', body: await buildBody(), signal });
   const endpoint = new URL(env.JUDGE_URL!);
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password)
     throw new Error('Invalid judge endpoint');
@@ -30,10 +31,21 @@ export async function executeJudge(env: Env, body: string, signal: AbortSignal) 
   )
     .bind(id, now, now + 90_000, now, now - 60_000)
     .run();
-  if (admission.meta.changes !== 1) return new Response(null, { status: 429 });
+  if (admission.meta.changes !== 1) {
+    const window = await env.DB.prepare(
+      'SELECT COUNT(*) AS starts, MIN(started_at) AS first_start FROM judge_admissions WHERE started_at>?',
+    ).bind(now - 60_000).first<{ starts: number; first_start: number }>();
+    const retrySeconds = window && window.starts >= 20
+      ? Math.max(1, Math.ceil((window.first_start + 60_000 - now) / 1000))
+      : 4;
+    return new Response(null, { status: 429, headers: { 'Retry-After': String(retrySeconds) } });
+  }
 
   let completed = false;
   try {
+    completed = true; // A failure preparing the payload never starts a sandbox.
+    const body = await buildBody();
+    completed = false;
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: {

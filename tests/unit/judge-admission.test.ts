@@ -11,7 +11,10 @@ it('shares ten judge slots across concurrent callers and limits starts after slo
     prepare(query: string) {
       return {
         bind(...args: (number | string)[]) {
-          return { run: async () => ({ meta: sql.prepare(query).run(...args) }) };
+          return {
+            run: async () => ({ meta: sql.prepare(query).run(...args) }),
+            first: async () => sql.prepare(query).get(...args),
+          };
         },
       };
     },
@@ -32,13 +35,15 @@ it('shares ten judge slots across concurrent callers and limits starts after slo
     JUDGE_URL: 'https://judge.example/api/execute',
     JUDGE_SHARED_SECRET: 'a'.repeat(32),
   } as unknown as Env;
+  const buildBody = vi.fn(async () => '{}');
   const burst = () =>
-    Array.from({ length: 100 }, () => executeJudge(env, '{}', new AbortController().signal));
+    Array.from({ length: 100 }, () => executeJudge(env, buildBody, new AbortController().signal));
   try {
     const first = burst();
     await vi.waitFor(() => expect(remote).toHaveBeenCalledTimes(10));
     release();
     expect((await Promise.all(first)).filter((res) => res.ok)).toHaveLength(10);
+    expect(buildBody).toHaveBeenCalledTimes(10);
     runComplete = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -46,8 +51,10 @@ it('shares ten judge slots across concurrent callers and limits starts after slo
     await vi.waitFor(() => expect(remote).toHaveBeenCalledTimes(20));
     release();
     expect((await Promise.all(second)).filter((res) => res.ok)).toHaveLength(10);
-    expect((await Promise.all(burst())).every((res) => res.status === 429)).toBe(true);
+    const throttled = await Promise.all(burst());
+    expect(throttled.every((res) => res.status === 429 && Number(res.headers.get('Retry-After')) > 4)).toBe(true);
     expect(remote).toHaveBeenCalledTimes(20);
+    expect(buildBody).toHaveBeenCalledTimes(20);
   } finally {
     release();
     vi.unstubAllGlobals();

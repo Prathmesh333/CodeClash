@@ -7,6 +7,7 @@ import {
   finish,
   newGame,
   resolve,
+  resolutionDeadline,
   RULES,
   terminal,
   type Game,
@@ -142,7 +143,7 @@ export class MatchDO extends DurableObject<Env> {
           g.endsAt = g.startedAt + duration;
         }
       }
-    } else if (path === '/forfeit' && !terminal(g)) {
+    } else if (path === '/forfeit' && !terminal(g) && g.phase !== 'RESOLVING') {
       if (['WAITING_READY', 'COUNTDOWN'].includes(g.phase))
         finish(g, now, null, 'Match cancelled before start', 'CANCELLED');
       else {
@@ -180,6 +181,12 @@ export class MatchDO extends DurableObject<Env> {
         400,
         'INVALID_SUBMISSION',
         'Provide Python source and problem version 1.',
+      );
+      assert(
+        parsed.data.source.trim().length > 0,
+        400,
+        'EMPTY_SOURCE',
+        'Enter Python code before submitting.',
       );
       assert(
         new TextEncoder().encode(parsed.data.source).length <= 65536,
@@ -314,6 +321,7 @@ export class MatchDO extends DurableObject<Env> {
             receiptMs: s.receiptMs,
             verdict: s.verdict,
             runtimeMs: s.runtimeMs,
+            ...(s.waitingForJudge ? { waitingForJudge: true } : {}),
             ...(s.score ? { score: s.score } : {}),
             ...(s.kind === 'run'
               ? { output: (await this.ctx.storage.get<string>('output:' + s.id))?.slice(0, 2048) }
@@ -399,16 +407,17 @@ export class MatchDO extends DurableObject<Env> {
     if (!terminal(g)) {
       if (g.phase === 'WAITING_READY') next = g.createdAt + RULES.readyTimeout;
       else if (g.phase === 'COUNTDOWN') next = g.startedAt!;
-      else {
-        // Past cutoffs must not create a 100 ms alarm loop while the judge is resolving.
+      else if (g.phase === 'ACTIVE') {
         const deadlines = [g.endsAt!, ...g.players.map((p) => p.lastSeen + RULES.grace)].filter(
           (t) => t > now,
         );
         next = Math.min(...deadlines);
       }
-      if (g.resolutionAt) next = Math.min(next, g.resolutionAt + RULES.resolution);
-      if (g.submissions.some((s) => s.verdict === 'PENDING' || s.verdict === 'JUDGE_ERROR'))
-        next = Math.min(next, now + 1000);
+      next = Math.min(next, resolutionDeadline(g) ?? Infinity);
+      for (const s of g.submissions) {
+        if (s.verdict === 'PENDING' || (s.verdict === 'JUDGE_ERROR' && s.attempt < 2))
+          next = Math.min(next, s.leaseUntil ?? now + 100);
+      }
     } else if (!g.settled) next = now + 3000;
     if (g.submissions.some((s) => s.auditPending)) next = Math.min(next, now + 1000);
     if (terminal(g) && g.rematchVotes.length === 2 && !g.nextMatchId && now - g.finishedAt! < 60000)
@@ -603,14 +612,16 @@ export class MatchDO extends DurableObject<Env> {
               s.attempt < 2
             ) {
               s.attempt++;
-              s.leaseUntil = now + 45000;
+              s.leaseUntil = now + 50000;
               s.verdict = 'PENDING';
+              s.waitingForJudge = false;
               s.auditPending = true;
               dispatch.push({ ...s });
             } else if (s.verdict === 'PENDING' && s.leaseUntil! <= now && s.attempt >= 2) {
               s.verdict = 'JUDGE_ERROR';
               s.auditPending = true;
               resolve(g, now);
+              if (terminal(g)) break;
             }
           }
         await this.save(g);
@@ -682,7 +693,7 @@ export class MatchDO extends DurableObject<Env> {
       );
     advance(g, now);
   }
-  private async deferJudge(submission: Submission) {
+  private async deferJudge(submission: Submission, retryAfter: number) {
     await this.ctx.blockConcurrencyWhile(async () => {
       try {
         const game = await this.ctx.storage.get<Game>('game');
@@ -691,9 +702,12 @@ export class MatchDO extends DurableObject<Env> {
         if (current?.attempt !== submission.attempt || current.verdict !== 'PENDING') return;
         // An admission refusal started no remote job. Keep it pending without spending a retry.
         current.attempt--;
-        current.leaseUntil = Date.now() + 5_000;
+        current.judgeCapacityDelayed = true;
+        current.waitingForJudge = true;
+        current.leaseUntil = Date.now() + retryAfter + Math.floor(Math.random() * 1500);
         current.auditPending = true;
         await this.save(game);
+        await this.broadcast(game);
       } catch {
         console.error(JSON.stringify({ event: 'judge_defer_failed', submissionId: submission.id }));
       }
@@ -705,28 +719,29 @@ export class MatchDO extends DurableObject<Env> {
         verdict: 'JUDGE_ERROR',
       };
     try {
-      const g = (await this.ctx.storage.get<Game>('game'))!;
-      const row = await this.problem(g);
-      const source = await this.ctx.storage.get<string>('source:' + s.id);
-      if (source === undefined) throw new Error('Source missing');
-      const tests =
-        s.kind === 'run' ? JSON.parse(row!.public_json).examples : JSON.parse(row!.private_json);
+      const g = await this.ctx.storage.get<Game>('game');
+      if (!g || terminal(g)) return;
       const grouped = g.scoringVersion === 1 && s.kind === 'submit';
-      const groups = grouped ? await this.scoringSuite(g) : undefined;
-      if (grouped && !groups) throw new Error('Scoring suite unavailable');
       const response = await executeJudge(
         this.env,
-        JSON.stringify({
-          id: s.id,
-          attempt: s.attempt,
-          source,
-          kind: s.kind,
-          ...(grouped ? { scoringVersion: 1, groups } : { tests }),
-        }),
+        async () => {
+          const source = await this.ctx.storage.get<string>('source:' + s.id);
+          if (source === undefined) throw new Error('Source missing');
+          const job = { id: s.id, attempt: s.attempt, source, kind: s.kind };
+          if (grouped) {
+            const groups = await this.scoringSuite(g);
+            if (!groups) throw new Error('Scoring suite unavailable');
+            return JSON.stringify({ ...job, scoringVersion: 1, groups });
+          }
+          const row = await this.problem(g);
+          const tests = s.kind === 'run' ? JSON.parse(row.public_json).examples : JSON.parse(row.private_json);
+          return JSON.stringify({ ...job, tests });
+        },
         AbortSignal.timeout(44000),
       );
       if (response.status === 429 && this.env.JUDGE_URL && !this.env.JUDGE) {
-        await this.deferJudge(s);
+        const retrySeconds = Number(response.headers.get('Retry-After')) || 5;
+        await this.deferJudge(s, 1000 * Math.min(60, Math.max(1, retrySeconds)));
         return;
       }
       if (response.ok) {
@@ -755,6 +770,7 @@ export class MatchDO extends DurableObject<Env> {
         const current = g.submissions.find((x) => x.id === s.id);
         if (!current || current.attempt !== s.attempt || current.verdict !== 'PENDING') return;
         current.verdict = result.verdict;
+        current.waitingForJudge = false;
         current.runtimeMs = result.runtimeMs;
         current.score = result.score;
         current.auditPending = true;

@@ -75,6 +75,28 @@ describe('fair adjudication', () => {
     resolve(g, 11000);
     expect(g.outcome?.winnerId).toBe('a');
   });
+  it('waits past one minute for a queued submission without changing receipt order', () => {
+    const g = game();
+    g.submissions = [
+      { ...sub('earlier', 'a', 100, 'PENDING'), judgeCapacityDelayed: true },
+      sub('later', 'b', 200, 'AC'),
+    ];
+    resolve(g, 300);
+    advance(g, 300 + RULES.resolution + 1);
+    expect(g.phase).toBe('RESOLVING');
+    expect(g.forfeits).toEqual([]);
+    g.submissions[0].verdict = 'AC';
+    resolve(g, 300 + RULES.resolution + 2);
+    expect(g.outcome).toMatchObject({ winnerId: 'a', rated: true, solveTimeMs: 100 });
+  });
+  it('eventually ends an unresolved capacity wait without assigning Elo', () => {
+    const g = game();
+    g.submissions = [{ ...sub('queued', 'a', 9999, 'PENDING'), judgeCapacityDelayed: true }];
+    resolve(g, 10000);
+    resolve(g, 10000 + RULES.queuedResolution);
+    expect(g.phase).toBe('NO_CONTEST');
+    expect(g.outcome?.rated).toBe(false);
+  });
   it('resolves infrastructure ambiguity without a rating loss', () => {
     const g = game();
     g.submissions = [sub('a', 'a', 100, 'JUDGE_ERROR'), sub('b', 'b', 200, 'AC')];

@@ -1,5 +1,6 @@
 import { after, before, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { setTimeout as pause } from 'node:timers/promises';
 import { startArena, type Arena } from './harness.ts';
 
 let arena: Arena;
@@ -27,4 +28,24 @@ it('keeps ranked beta and casual entries in their own queues', async () => {
   assert.equal(snapshot.body.mode, 'casual');
   assert.equal((await arena.call(ranked, '/matchmaking/status')).body.state, 'QUEUED');
   assert.equal((await arena.call(ranked, '/matchmaking/leave', {})).body.state, 'IDLE');
+});
+
+it('starts a fifth ranked room without waiting for the first four to finish', async () => {
+  const players = await Promise.all(Array.from({ length: 10 }, (_, index) =>
+    arena.signIn('player-' + String(index + 1).padStart(2, '0'))));
+  const rooms = await Promise.all(players.map(async (player) => {
+    let ticket = (await arena.call(player, '/matchmaking/join', { mode: 'ranked' })).body;
+    const deadline = Date.now() + 15_000;
+    while (!ticket.matchId && Date.now() < deadline) {
+      await pause(350);
+      ticket = (await arena.call(player, '/matchmaking/status')).body;
+    }
+    assert.equal(ticket.state, 'MATCHED');
+    await arena.call(player, '/match/' + ticket.matchId + '/ready', {});
+    return ticket.matchId;
+  }));
+  assert.equal(new Set(rooms).size, 5);
+  const roomState = (await arena.call(null, '/test/state')).body;
+  assert.equal(roomState.matches.filter((match: { id: string; finished_at: number | null }) =>
+    rooms.includes(match.id) && match.finished_at === null).length, 5);
 });

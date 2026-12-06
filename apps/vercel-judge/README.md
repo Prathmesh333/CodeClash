@@ -6,6 +6,9 @@ submission and places each case in a fresh Python process. The Python launcher
 reads one case through stdin. The judge runner holds expected outputs outside
 that process and omits private output from the API response.
 
+The endpoint authenticates the Worker, bounds the request stream and validates
+the submission and test groups before creating a sandbox.
+
 ## Configuration
 
 - Link this directory to a dedicated Vercel project. From the repository root,
@@ -18,8 +21,9 @@ that process and omits private output from the API response.
   `JUDGE_ENABLED`. The existing private `JUDGE` binding takes precedence if present.
 - The Worker admits up to 10 active jobs and 20 starts in a rolling minute.
   Jobs that cannot start remain pending in their match room. A deferred job
-  does not spend a judge attempt. The existing match resolution deadline still
-  applies and may end an overloaded match without a rating change.
+  does not spend a judge attempt. An eligible submission delayed by capacity
+  gets up to six minutes of resolution time after play stops. A persistent
+  judge failure or queue timeout ends the match without a rating change.
 
 Use `smoke.mjs` against the pilot snapshot before enabling it for a live environment.
 The smoke script also needs the shared secret and the snapshot ID in its
@@ -73,9 +77,9 @@ with `prepare.mjs` when changing the batch runner.
 The [release gate](../../Ranked-DSA-Docs/docs/10-load-capacity-testing.md)
 requires repeated hosted runs with the real judge and a normal-clock soak.
 The current 20-starts-per-minute admission cap and the three-problem pilot
-bank cannot support that workload as configured. The public beta runs alongside
-casual play and caps ranked matchmaking at four active rooms. Record fresh
-capacity evidence before raising the cap.
+bank cannot support that workload as configured. Ranked and casual rooms start
+independently of sandbox admission. The 100-player hosted gate measures the
+capacity and latency that players actually experience.
 
 To close ranked matchmaking while preserving casual play, deploy the live
 Worker with `PUBLIC_RANKED_BETA=false`. Keep the judge enabled while active

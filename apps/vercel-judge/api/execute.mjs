@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 
 const LIMIT = 65_536;
+const MAX_JOB_BYTES = 4_000_000;
 const infrastructureError = { verdict: 'JUDGE_ERROR' };
 
 function authorized(request) {
@@ -38,6 +39,7 @@ export function validJob(job) {
     job.attempt <= 0 ||
     !['run', 'submit'].includes(job.kind) ||
     typeof job.source !== 'string' ||
+    job.source.trim().length === 0 ||
     Buffer.byteLength(job.source) > LIMIT
   )
     return false;
@@ -111,19 +113,31 @@ export async function execute(job) {
 export async function POST(request) {
   const headers = { 'Cache-Control': 'no-store' };
   if (!authorized(request)) return new Response(null, { status: 401, headers });
-  if (!process.env.JUDGE_SNAPSHOT_ID)
-    return Response.json(infrastructureError, { status: 503, headers });
+  if (Number(request.headers.get('content-length')) > MAX_JOB_BYTES)
+    return new Response(null, { status: 413, headers });
+  const reader = request.body?.getReader();
+  if (!reader) return new Response(null, { status: 400, headers });
+  const chunks = [];
+  let bytes = 0;
   let job;
   try {
-    const length = Number(request.headers.get('content-length'));
-    if (length > 4_000_000) return new Response(null, { status: 413, headers });
-    const raw = await request.text();
-    if (Buffer.byteLength(raw) > 4_000_000) return new Response(null, { status: 413, headers });
-    job = JSON.parse(raw);
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > MAX_JOB_BYTES) {
+        await reader.cancel().catch(() => {});
+        return new Response(null, { status: 413, headers });
+      }
+      chunks.push(value);
+    }
+    job = JSON.parse(Buffer.concat(chunks, bytes).toString('utf8'));
     if (!validJob(job)) return new Response(null, { status: 400, headers });
   } catch {
     return new Response(null, { status: 400, headers });
   }
+  if (!process.env.JUDGE_SNAPSHOT_ID)
+    return Response.json(infrastructureError, { status: 503, headers });
   try {
     return Response.json(await execute(job), { headers });
   } catch (error) {

@@ -16,7 +16,7 @@ export const socketSchema = z
 export type PublicSubmission = Pick<
   Submission,
   'id' | 'kind' | 'receiptMs' | 'verdict' | 'output' | 'runtimeMs' | 'score'
->;
+> & { waitingForJudge?: boolean };
 export type Snapshot = Omit<Game, 'submissions' | 'players' | 'problemId'> & {
   players: {
     id: string;

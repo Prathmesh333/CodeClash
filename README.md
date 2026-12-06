@@ -38,7 +38,7 @@ The [privacy operations guide](Ranked-DSA-Docs/PRIVACY_OPERATIONS.md) documents 
 
 The [live arena](https://code-clash.com/) offers casual and ranked queues. Casual matches leave ratings unchanged. Ranked matches use a server judge. The first full solve wins, or partial scores decide the match at the deadline.
 
-The ranked beta starts with three problems and up to four active ranked rooms. The [100-player hosted release gate](Ranked-DSA-Docs/docs/10-load-capacity-testing.md) remains open.
+The ranked beta starts with three problems. Matches start independently of judge capacity. On-time submissions queue for a sandbox and keep their original receipt order. The [100-player hosted release gate](Ranked-DSA-Docs/docs/10-load-capacity-testing.md) remains open.
 
 ## How it is built
 

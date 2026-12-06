@@ -3,7 +3,6 @@ import { DurableObject } from 'cloudflare:workers';
 import { compatible, terminal, type User, type Game } from '../../../packages/shared/game';
 import { ApiError, assert, json, type Env } from './env';
 import { judgeConfigured } from './judge';
-const PUBLIC_RANKED_ROOM_LIMIT = 4;
 
 type Ticket = {
   user: User;
@@ -266,17 +265,13 @@ export class MatchmakerDO extends DurableObject<Env> {
     const waiting = Object.values(tickets)
       .filter((t) => !t.matchId)
       .sort((a, b) => a.joinedAt - b.joinedAt);
-    const rankedRooms = new Set(Object.values(tickets).flatMap((ticket) =>
-      ticket.matchId && ticketMode(ticket) === 'ranked' ? [ticket.matchId] : [],
-    ));
     for (let i = 0; i < waiting.length; i++) {
       const a = waiting[i];
       if (a.matchId) continue;
       const matchMode = ticketMode(a);
       if (matchMode === 'ranked' && this.env.CASUAL_WASM === 'true' &&
           (this.env.PUBLIC_RANKED_BETA !== 'true' ||
-            !judgeConfigured(this.env) ||
-            rankedRooms.size >= PUBLIC_RANKED_ROOM_LIMIT))
+            (this.env.APP_ENV !== 'local' && !judgeConfigured(this.env))))
         continue;
       for (let j = i + 1; j < waiting.length; j++) {
         const b = waiting[j];
@@ -309,7 +304,6 @@ export class MatchmakerDO extends DurableObject<Env> {
         a.problemId = problem;
         b.problemId = problem;
         a.mode = b.mode = matchMode;
-        if (matchMode === 'ranked') rankedRooms.add(id);
         await this.ctx.storage.put('tickets', tickets);
         await this.create(id, [a.user, b.user], problem, a.mode);
         break;

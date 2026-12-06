@@ -1000,7 +1000,7 @@ function MatchView({
           {game.phase === 'RESOLVING' && (
             <div className="setup-note" aria-live="polite">
               <span className="spinner" />
-              Checking the final submissions. Earlier submissions keep their place.
+              Waiting for the judge to finish. Submissions keep their original receipt times.
             </div>
           )}
           {game.problem && (
@@ -1078,7 +1078,7 @@ function MatchView({
                             <div>
                               <strong className={s.verdict === 'AC' ? 'accepted' : ''}>
                                 {s.verdict === 'PENDING'
-                                  ? 'Judging…'
+                                  ? s.waitingForJudge ? 'Waiting for a judge slot…' : 'Judging…'
                                   : s.verdict === 'JUDGE_ERROR'
                                     ? 'Judge unavailable'
                                     : s.verdict}
@@ -1168,6 +1168,7 @@ function MatchView({
               </span>
               <button
                 className="text-button"
+                disabled={game.phase === 'RESOLVING'}
                 onClick={() => {
                   if (
                     window.confirm(
