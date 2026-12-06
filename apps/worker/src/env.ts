@@ -11,6 +11,7 @@ export interface Env {
   JUDGE_ENABLED: string;
   PARTIAL_SCORING?: string;
   RANKED_INVITE_ONLY?: string;
+  PUBLIC_RANKED_BETA?: string;
   CASUAL_WASM?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;

@@ -91,6 +91,7 @@ const application = {
           judge: judgeConfigured(env) ? 'configured' : 'unavailable',
           local: localRequest(req, env),
           casual: env.CASUAL_WASM === 'true',
+          ranked: env.PUBLIC_RANKED_BETA === 'true' && judgeConfigured(env),
           github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
           google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
           email: Boolean(env.RESEND_API_KEY && env.EMAIL_FROM),
@@ -253,14 +254,22 @@ const application = {
           'METHOD',
           'Method not allowed.',
         );
-        if (action === 'join' && env.APP_ENV !== 'local')
+        let mode: 'casual' | 'ranked' | undefined;
+        if (action === 'join') {
+          const request = await body(req, 1024);
           assert(
-            env.CASUAL_WASM === 'true' || judgeConfigured(env),
-            503,
-            'JUDGE_UNAVAILABLE',
-            'The arena is temporarily unavailable.',
+            request.mode === undefined || request.mode === 'casual' || request.mode === 'ranked',
+            400,
+            'INVALID_MODE',
+            'Choose casual or ranked matchmaking.',
           );
-        if (action === 'join' && env.RANKED_INVITE_ONLY === 'true' && env.CASUAL_WASM !== 'true') {
+          if (request.mode === 'ranked' && env.CASUAL_WASM === 'true')
+            assert(env.PUBLIC_RANKED_BETA === 'true', 503, 'RANKED_CLOSED', 'The ranked queue is closed.');
+          mode = env.CASUAL_WASM === 'true' && request.mode !== 'ranked' ? 'casual' : 'ranked';
+          if (mode === 'ranked' && env.APP_ENV !== 'local')
+            assert(judgeConfigured(env), 503, 'JUDGE_UNAVAILABLE', 'The ranked judge is temporarily unavailable.');
+        }
+        if (mode === 'ranked' && env.RANKED_INVITE_ONLY === 'true') {
           const invited = await env.DB.prepare('SELECT 1 FROM ranked_beta_invites WHERE user_id=?')
             .bind(user.id)
             .first();
@@ -273,7 +282,7 @@ const application = {
         }
         return await env.MATCHMAKER.get(env.MATCHMAKER.idFromName('alpha')).fetch('https://queue', {
           method: 'POST',
-          body: JSON.stringify({ action, user }),
+          body: JSON.stringify({ action, user, mode }),
         });
       }
       const match = path.match(
@@ -313,7 +322,7 @@ const application = {
               'https://queue',
               {
                 method: 'POST',
-                body: JSON.stringify({ action: 'rematch', user, players, sourceMatchId: id }),
+                body: JSON.stringify({ action: 'rematch', user, players, sourceMatchId: id, sourceMode: game.mode }),
               },
             );
             if (result.ok) {

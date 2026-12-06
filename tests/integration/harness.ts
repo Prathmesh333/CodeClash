@@ -36,7 +36,7 @@ function freePort(): Promise<number> {
   });
 }
 
-export async function startArena(casual = false): Promise<Arena> {
+export async function startArena(casual = false, publicRanked = false): Promise<Arena> {
   await mkdir('work', { recursive: true });
   // The integration config duplicates the base config on purpose; fail loudly rather than testing a
   // topology that no longer matches the local Worker.
@@ -71,6 +71,7 @@ export async function startArena(casual = false): Promise<Arena> {
     'node_modules/wrangler/bin/wrangler.js', 'dev', '--config', CONFIG,
     '--port', String(port), '--inspector-port', '0', '--ip', '127.0.0.1', '--persist-to', state,
     '--var', `APP_ORIGIN:${base}`, '--var', `CASUAL_WASM:${casual}`, 
+    '--var', `PUBLIC_RANKED_BETA:${publicRanked}`,
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
   worker.stdout?.on('data', record);
   worker.stderr?.on('data', record);

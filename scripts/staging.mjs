@@ -8,11 +8,10 @@ if (!['check', 'migrate', 'seed', 'deploy'].includes(action))
   throw new Error('Use check, migrate, seed or deploy.');
 if (
   settings.name !== 'ranked-dsa-staging' ||
-  settings.vars.APP_ENV !== 'staging' ||
-  settings.vars.TEST_EVIDENCE !== 'false' ||
-  settings.vars.JUDGE_ENABLED !== 'false'
+  settings.vars.APP_ENV !== 'production' ||
+  settings.vars.TEST_EVIDENCE !== 'false'
 )
-  throw new Error('Expected staging with server judging disabled.');
+  throw new Error('Expected the CodeClash live Worker with test evidence disabled.');
 if (
   !/^https:\/\/[a-z0-9.-]+$/.test(settings.vars.APP_ORIGIN) ||
   settings.vars.APP_ORIGIN.includes('YOUR_')

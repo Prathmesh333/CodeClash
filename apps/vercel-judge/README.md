@@ -73,5 +73,10 @@ with `prepare.mjs` when changing the batch runner.
 The [release gate](../../Ranked-DSA-Docs/docs/10-load-capacity-testing.md)
 requires repeated hosted runs with the real judge and a normal-clock soak.
 The current 20-starts-per-minute admission cap and the three-problem pilot
-bank cannot support that workload as configured. Keep the public ranked queue
-closed and record new capacity evidence before promotion.
+bank cannot support that workload as configured. The public beta runs alongside
+casual play and caps ranked matchmaking at four active rooms. Record fresh
+capacity evidence before raising the cap.
+
+To close ranked matchmaking while preserving casual play, deploy the live
+Worker with `PUBLIC_RANKED_BETA=false`. Keep the judge enabled while active
+ranked rooms finish.

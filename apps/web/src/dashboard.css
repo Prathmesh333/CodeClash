@@ -166,3 +166,8 @@
   color: var(--cc-lime);
   overflow-wrap: anywhere;
 }
+.dashboard-match-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

@@ -28,12 +28,14 @@ type Health = {
   google?: boolean;
   email?: boolean;
   casual?: boolean;
+  ranked?: boolean;
 };
 type Queue = {
   state: 'IDLE' | 'QUEUED' | 'MATCHED';
   joinedAt?: number;
   waiting?: number;
   matchId?: string;
+  mode?: 'casual' | 'ranked';
 };
 type History = {
   id: string;
@@ -283,7 +285,7 @@ export default function App() {
       setBusy(false);
     }
   }
-  function join() {
+  function join(mode?: Queue['mode']) {
     if (user?.profile_complete === 0) {
       setProfileOpen(true);
       return;
@@ -295,7 +297,7 @@ export default function App() {
     setPage('arena');
     void action(async () => {
       setMatchId(null);
-      const q = await api<Queue>('/matchmaking/join', {});
+      const q = await api<Queue>('/matchmaking/join', { mode });
       setQueue(q);
       if (q.matchId) setMatchId(q.matchId);
     });
@@ -456,6 +458,7 @@ export default function App() {
                   user={user}
                   matches={history}
                   casual={health?.casual ?? false}
+                  ranked={health?.ranked ?? false}
                   unavailable={
                     !!health && !health.local && !health.casual && health.judge !== 'configured'
                   }
@@ -479,7 +482,7 @@ export default function App() {
             <>
               <h1 className="page-title">Leaderboard</h1>
               <p className="page-intro">
-                Verified ranked play is in development. Casual matches do not affect ratings.
+                Verified ranked matches count toward the leaderboard. Casual matches leave ratings unchanged.
               </p>
               <a className="button secondary" href="/players">Find players</a>
               <div className="table-card">
@@ -535,7 +538,7 @@ export default function App() {
                   <Icon name="arena" />
                   <h2>No completed matches yet.</h2>
                   <p>Play your first match to start building your record.</p>
-                  <button className="button primary" onClick={join}>
+                  <button className="button primary" onClick={() => join()}>
                     Enter the arena
                   </button>
                 </div>
@@ -642,7 +645,7 @@ function QueueCard({ queue, cancel }: { queue: Queue; cancel: () => void }) {
     <section className="queue-card" aria-live="polite">
       <span className="radar" ref={radarRef} aria-hidden="true" />
       <div>
-        <strong>Looking for your next opponent</strong>
+        <strong>Looking for {queue.mode === 'ranked' ? 'a ranked' : 'your next'} opponent</strong>
         <p>
           Matching near your rating · {Math.floor((now - (queue.joinedAt ?? now)) / 1000)}s ·{' '}
           {queue.waiting ?? 1} in queue
@@ -979,7 +982,8 @@ function MatchView({
                 <button className="button primary" onClick={onLeave}>
                   Back to arena
                 </button>
-                {now - (game.finishedAt ?? 0) < 30000 && game.settled && (
+                {now - (game.finishedAt ?? 0) < 30000 &&
+                 game.settled && (game.mode === 'casual' || !health?.casual) && (
                   <button
                     className="button secondary"
                     disabled={busy || game.rematchVotes.includes(user.id)}

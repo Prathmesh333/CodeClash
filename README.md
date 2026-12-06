@@ -11,7 +11,7 @@ CodeClash is a multiplayer coding arena where two players receive the same algor
 1. **Sign in with GitHub or Google** and join the matchmaking queue.
 2. **Meet your opponent.** Both players confirm they are ready before the countdown begins.
 3. **Solve the same problem.** Write Python in the editor and run the public examples on your device.
-4. **Finish the duel.** In the current casual beta, passing the examples lets you report completion. The first completion received by the server ends the match.
+4. **Finish the duel.** In ranked mode, submit to the server judge. In casual mode, pass the public examples to report completion.
 5. **Revisit the result** in match history or queue for another opponent.
 
 The clock and match state are shared through WebSockets. Players can reconnect to an existing match or forfeit if they need to leave.
@@ -22,7 +22,7 @@ The clock and match state are shared through WebSockets. Players can reconnect t
 - **Python coding workspace** with a Monaco editor, optional locally saved drafts, example checks, and execution cancellation.
 - **Browser Python execution** powered by Pyodide and WebAssembly, keeping public example runs on the player’s device.
 - **20 original algorithm problems** covering easy and medium challenges. Hidden tests and reference solutions stay out of the browser.
-- **Personal player profiles** with case-insensitive unique usernames, editable bios, and avatar colors. Existing accounts retain their history and ratings.
+- **[Player profiles](https://code-clash.com/players)** with editable bios, a year of activity, recent results, and an opt-in public link at `/u/username`.
 - **GitHub and Google sign-in and saved match history**, backed by Cloudflare D1.
 - **Dedicated [sign-in](https://code-clash.com/login) and [registration](https://code-clash.com/register) pages** with an introduction to live duels. Returning signed-in players go directly to the arena; new players choose their unique username after authentication.
 - **A protected player dashboard** for matchmaking, profile controls, and recent results. App routes require a valid session; privacy, terms, and contact pages remain public.
@@ -34,13 +34,11 @@ The clock and match state are shared through WebSockets. Players can reconnect t
 
 The [privacy operations guide](Ranked-DSA-Docs/PRIVACY_OPERATIONS.md) documents request review and remaining operator decisions. These controls do not constitute a legal compliance certification.
 
-## Current stage: casual beta
+## Public beta
 
-The [live demo](https://code-clash.com/) runs on Cloudflare staging. Matches use **browser-reported, unverified results** and **do not change ratings**. Passing public examples does not prove a solution passes hidden tests.
+The [live arena](https://code-clash.com/) offers casual and ranked queues. Casual matches leave ratings unchanged. Ranked matches use a server judge. The first full solve wins, or partial scores decide the match at the deadline.
 
-Verified ranked judging is implemented in part but remains disabled pending server isolation and security validation. The ranked leaderboard will reflect verified results when that mode is enabled. Tournaments are planned for a future release.
-
-The repeated **100-fake-player simulation gate** and gameplay fairness checks remain outstanding. The beta is not a claim of production capacity or ranked competitive fairness.
+The ranked beta starts with three problems and up to four active ranked rooms. The [100-player hosted release gate](Ranked-DSA-Docs/docs/10-load-capacity-testing.md) remains open.
 
 ## How it is built
 
@@ -51,9 +49,9 @@ The repeated **100-fake-player simulation gate** and gameplay fairness checks re
 | Multiplayer | Cloudflare Durable Objects + WebSockets | Matchmaking and authoritative per-match state |
 | Persistence | Cloudflare D1 | Accounts, problems, matches, results |
 | Browser execution | Pyodide / WebAssembly | Python runs against public examples on the player’s device |
-| Planned verified judge | Cloudflare Sandbox / Containers | Isolated server execution against hidden tests; currently disabled |
+| Ranked judge | Vercel Sandbox | Isolated server execution against private tests |
 
-Cloudflare coordinates matches and stores results. The player’s browser handles public Python example runs. This keeps the casual beta lightweight while leaving a separate path for trusted ranked judging.
+Cloudflare coordinates matches and stores results. Public Python examples run on the player’s device. The ranked judge runs submitted code in a disposable sandbox.
 
 ## Project documentation
 

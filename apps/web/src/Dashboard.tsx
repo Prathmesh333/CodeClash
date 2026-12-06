@@ -5,10 +5,11 @@ type Props = {
   user: User;
   matches: { id: string; problemTitle: string; finished_at: number; mode: string }[];
   casual: boolean;
+  ranked: boolean;
   unavailable: boolean;
   busy: boolean;
   queued: boolean;
-  join: () => void;
+  join: (mode?: 'casual' | 'ranked') => void;
   editProfile: () => void;
   navigate: (page: 'arena' | 'history' | 'leaderboard') => void;
 };
@@ -16,6 +17,7 @@ export default function Dashboard({
   user,
   matches,
   casual,
+  ranked,
   unavailable,
   busy,
   queued,
@@ -60,26 +62,27 @@ export default function Dashboard({
             </div>
             <div>
               <dt>Mode</dt>
-              <dd>{casual ? 'Casual' : 'Python alpha'}</dd>
+              <dd>{ranked && casual ? 'Ranked or casual' : casual ? 'Casual' : 'Ranked'}</dd>
             </div>
           </dl>
-          <button
-            className="button primary"
-            disabled={busy || queued || unavailable}
-            onClick={join}
-          >
-            {queued
-              ? 'In matchmaking queue'
-              : busy
-                ? 'Joining…'
-                : casual
-                  ? 'Find a casual match'
-                  : 'Find a match'}
-          </button>
+          <div className="dashboard-match-actions">
+            {(ranked || !casual) && (
+              <button className="button primary" disabled={busy || queued || unavailable} onClick={() => join('ranked')}>
+                {queued ? 'In matchmaking queue' : busy ? 'Joining…' : ranked ? 'Find a ranked match' : 'Find a match'}
+              </button>
+            )}
+            {casual && (
+              <button className={`button ${ranked ? 'secondary' : 'primary'}`} disabled={busy || queued} onClick={() => join('casual')}>
+                Find a casual match
+              </button>
+            )}
+          </div>
           <p className="dashboard-mode-note">
             {unavailable
               ? 'Matchmaking is unavailable while the code judge is being configured.'
-              : casual
+              : ranked
+                ? 'Ranked beta uses a server judge and updates your rating. Queue capacity and the problem pool are limited.'
+                : casual
                 ? 'Casual results are unverified and do not change your rating.'
                 : 'Run public examples in your browser. Verified judging is in development.'}
           </p>

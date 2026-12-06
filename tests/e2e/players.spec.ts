@@ -10,12 +10,12 @@ test('the owner can publish, share and withdraw a player profile with saved acti
   const guestContext = await browser.newContext({ baseURL, viewport: { width: 375, height: 812 } });
   try {
     const guest = await guestContext.newPage();
-    await guest.goto('/u/adabyte');
+    await guest.goto('/u/bitwalker');
     await expect(guest.getByRole('alert')).toContainText('Player profile unavailable');
     expect((await guest.request.get('/api/profile/activity')).status()).toBe(401);
 
     const login = await page.request.post('/api/auth/local', {
-      data: { id: 'alice' },
+      data: { id: 'dan' },
       headers: { Origin: baseURL! },
     });
     expect(login.ok()).toBeTruthy();
@@ -48,11 +48,11 @@ test('the owner can publish, share and withdraw a player profile with saved acti
     await guest.goto('/players');
     const guestPreferences = guest.getByRole('button', { name: 'Essential only', exact: true });
     if (await guestPreferences.isVisible()) await guestPreferences.click();
-    await guest.getByRole('searchbox', { name: 'Username' }).fill('ADAB');
+    await guest.getByRole('searchbox', { name: 'Username' }).fill('BITW');
     await guest.getByRole('button', { name: 'Search', exact: true }).click();
-    await guest.getByRole('link', { name: /AdaByte/ }).click();
-    await expect(guest).toHaveURL(/\/u\/adabyte$/);
-    await expectLoaded(guest.getByRole('heading', { name: 'AdaByte' })).toBeVisible();
+    await guest.getByRole('link', { name: /BitWalker/ }).click();
+    await expect(guest).toHaveURL(/\/u\/bitwalker$/);
+    await expectLoaded(guest.getByRole('heading', { name: 'BitWalker' })).toBeVisible();
     await expect(guest.getByText('Practice run', { exact: true })).toBeVisible();
     await expect(guest.locator('[data-day][data-level="1"]')).toHaveCount(1);
     await expect(guest.locator('[data-day]')).toHaveCount(365);
@@ -63,15 +63,15 @@ test('the owner can publish, share and withdraw a player profile with saved acti
     expect(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    const data = await (await guest.request.get('/api/players/ADABYTE')).json();
+    const data = await (await guest.request.get('/api/players/BITWALKER')).json();
     expect(data.profile).toMatchObject({ rankedMatches: 0, matchesPlayed: 0, rank: null });
     expect(JSON.stringify(data)).not.toContain(attempt.source);
     expect(data.profile).not.toHaveProperty('id');
 
     await page.getByRole('button', { name: 'Make private' }).click();
     await expectLoaded(page.getByText('Profile made private.')).toBeVisible();
-    expect((await guest.request.get('/api/players/adabyte')).status()).toBe(404);
-    expect(await (await guest.request.get('/api/players?q=adab')).json()).toEqual({ players: [] });
+    expect((await guest.request.get('/api/players/bitwalker')).status()).toBe(404);
+    expect(await (await guest.request.get('/api/players?q=bitw')).json()).toEqual({ players: [] });
   } finally {
     await guestContext.close();
   }

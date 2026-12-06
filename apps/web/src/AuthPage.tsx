@@ -96,7 +96,7 @@ export default function AuthPage({
             </div>
           </div>
           <p className="auth-alpha">
-            Casual beta. Verified ranked play is coming later.{' '}
+            Live Python duels and solo practice.{' '}
             <a href="/how-it-works">How CodeClash works</a>
           </p>
         </section>

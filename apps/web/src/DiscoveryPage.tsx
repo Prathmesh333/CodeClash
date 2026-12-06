@@ -86,13 +86,14 @@ export default function DiscoveryPage({ path }: { path: string }) {
               brings live one-on-one Python duels and untimed DSA practice into one app.
             </p>
             <p>
-              The current beta runs Python on your device. Casual results do not affect ratings.
+              Practice and casual runs use Python on your device. Ranked submissions use a server
+              judge and affect ratings after a verified result.
               Original practice questions cover a range of foundational algorithms; they are not an
               official LeetCode or NeetCode collection.
             </p>
             <p>
-              We prioritize useful problems, clear feedback and preserving your saved work. Verified
-              ranked play and AI benchmarking require further judge and fairness validation.
+              The ranked beta starts with a small pool of problems. The AI Arena has its own
+              benchmark and browser-based preview.
             </p>
             <a href="/contact">Contact the operator</a>
           </>
