@@ -1,5 +1,5 @@
 import AuthOptions from './AuthOptions';
-import BrandReveal from './BrandReveal';
+import BrandReveal, { BrandSpinner } from './BrandReveal';
 import ThemePicker from './ThemePicker';
 import SiteFooter from './SiteFooter';
 
@@ -116,9 +116,9 @@ export default function AuthPage({
             </a>
           </nav>
           {loading ? (
-            <p className="auth-status" role="status">
-              Checking your session…
-            </p>
+            <div className="auth-status">
+              <BrandSpinner label="Checking your session…" compact />
+            </div>
           ) : error ? (
             <div className="auth-status" role="alert">
               <p>We couldn’t connect. Please try again.</p>

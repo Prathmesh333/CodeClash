@@ -1,6 +1,7 @@
 import problems from '../../../packages/public-problems.json';
 import { publicSeo } from '../../../packages/seo';
 import SiteFooter from './SiteFooter';
+import { BrandLink } from './BrandReveal';
 export const discoveryPaths = Object.keys(publicSeo).filter((p) =>
   /^\/(problems|topics|learn|about|ai-arena)(\/|$)/.test(p),
 );
@@ -37,7 +38,7 @@ export default function DiscoveryPage({ path }: { path: string }) {
   return (
     <>
       <header className="legal-header">
-        <a href="/">CodeClash</a>
+        <BrandLink />
         <nav>
           <a href="/problems">Problems</a>
           {' · '}

@@ -48,3 +48,31 @@ test('reduced motion dashboard remains usable without decorative entrances', asy
   await expect(page.getByRole('button', { name: 'Find a match', exact: true })).toBeVisible();
   expect(await page.locator('body').innerText()).not.toMatch(/[→↗↘←]/);
 });
+
+test('the public directory uses the app mark and the existing loader in both motion modes', async ({
+  page,
+}) => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/players?q=ada', async (route) => {
+    await pending;
+    await route.fulfill({ json: { players: [] } });
+  });
+  try {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/players?q=ada');
+    const header = page.getByRole('link', { name: 'CodeClash home' });
+    const status = page.getByRole('status').filter({ hasText: 'Searching for players' });
+    await expect(status).toBeVisible();
+    const logo = header.locator('svg');
+    const loader = status.locator('svg');
+    await expect(loader).toHaveAttribute('viewBox', (await logo.getAttribute('viewBox'))!);
+    await expect(status.locator('g')).toHaveCSS('animation-name', 'brand-turn');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(status.locator('g')).toHaveCSS('animation-name', 'none');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally {
+    release();
+  }
+  await expect(page.getByText('No public profiles found.')).toBeVisible();
+});

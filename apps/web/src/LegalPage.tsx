@@ -1,6 +1,7 @@
 import { clearDrafts } from './storage';
 import { useEffect, useState, type ReactNode } from 'react';
 import SiteFooter from './SiteFooter';
+import { BrandLink } from './BrandReveal';
 import { api } from './api';
 import type { User } from '../../../packages/shared/game';
 export const legalPaths = ['/privacy', '/cookies', '/terms', '/contact', '/safety'];
@@ -29,9 +30,7 @@ export default function LegalPage({ pathname }: { pathname?: string } = {}) {
   return (
     <>
       <header className="legal-header">
-        <a href="/" aria-label="CodeClash home">
-          CodeClash
-        </a>
+        <BrandLink />
         <a href="/">Back to the arena</a>
       </header>
       <main id="main" className="legal-page">

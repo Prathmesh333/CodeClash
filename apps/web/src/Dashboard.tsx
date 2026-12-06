@@ -1,9 +1,11 @@
 import type { User } from '../../../packages/shared/game';
 import { greetingFor } from './greetings';
+import { BrandSpinner } from './BrandReveal';
 
 type Props = {
   user: User;
-  matches: { id: string; problemTitle: string; finished_at: number; mode: string }[];
+  matches: { id: string; problemTitle: string; finished_at: number; mode: string }[] | null;
+  matchesError: string;
   casual: boolean;
   ranked: boolean;
   unavailable: boolean;
@@ -16,6 +18,7 @@ type Props = {
 export default function Dashboard({
   user,
   matches,
+  matchesError,
   casual,
   ranked,
   unavailable,
@@ -108,7 +111,10 @@ export default function Dashboard({
             View match history
           </button>
         </div>
-        {matches.length ? (
+        {matchesError && <p className="error-banner" role="alert">{matchesError}</p>}
+        {!matches ? (
+          !matchesError && <BrandSpinner label="Loading recent matches…" />
+        ) : matches.length ? (
           <ul>
             {matches.slice(0, 3).map((match) => (
               <li key={match.id}>

@@ -11,21 +11,15 @@
   gap: 24px;
 }
 .ai-brand {
-  font-family: 'Space Grotesk', sans-serif;
-  font-weight: 700;
-  font-size: 23px;
-  letter-spacing: -0.04em;
-  text-decoration: none;
-  color: var(--cc-text);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
 }
-.ai-brand span {
-  color: var(--cc-lime);
-}
-.ai-brand small {
-  display: block;
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  margin-top: 7px;
+.ai-brand-section {
+  color: var(--cc-secondary);
+  font-size: 14px;
+  font-weight: 600;
 }
 .ai-shell {
   max-width: 1440px;

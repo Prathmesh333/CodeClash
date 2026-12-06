@@ -6,9 +6,7 @@ import {
   type PlayerProfile,
 } from '../../../packages/shared/players';
 import { api } from './api';
-import SiteFooter from './SiteFooter';
-import ThemePicker from './ThemePicker';
-import './players.css';
+import { BrandSpinner } from './BrandReveal';
 
 const dayMs = 86_400_000;
 const dayFormat = new Intl.DateTimeFormat(undefined, {
@@ -169,12 +167,15 @@ export function PlayerProfileView({
   useEffect(() => {
     if (!owner && profile) document.title = `${profile.username} | CodeClash`;
   }, [owner, profile]);
-  if (!profile)
-    return (
-      <p className="player-panel" role={error ? 'alert' : 'status'}>
-        {error || 'Loading player profile…'}
+  if (!profile) {
+    return error ? (
+      <p className="player-panel" role="alert">
+        {error}
       </p>
+    ) : (
+      <BrandSpinner label="Loading player profile…" />
     );
+  }
 
   const link = location.origin + playerPath(profile.username);
   async function updateVisibility(publicProfile: boolean) {
@@ -358,45 +359,17 @@ function PlayerSearch() {
             </li>
           ))}
         </ul>
+      ) : query.length >= 2 && !players ? (
+        <BrandSpinner label="Searching for players…" />
       ) : (
         <p className="player-empty" role="status">
-          {players
-            ? 'No public profiles found.'
-            : query.length >= 2
-              ? 'Searching…'
-              : 'Enter at least two characters to find public profiles.'}
+          {players ? 'No public profiles found.' : 'Enter at least two characters to find public profiles.'}
         </p>
       )}
     </section>
   );
 }
 
-export default function PlayersPage({ username }: { username?: string }) {
-  useEffect(() => {
-    document.title = username ? 'Player profile | CodeClash' : 'Find players | CodeClash';
-  }, [username]);
-  return (
-    <div className="players-page">
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
-      <header className="players-header">
-        <a className="cc-brand" href="/">
-          <span className="cc-brand-name">
-            <span>CODE</span>
-            <span>CLASH</span>
-          </span>
-        </a>
-        <nav aria-label="Player navigation">
-          <a href="/players">Find players</a>
-          <a href="/app">Arena</a>
-        </nav>
-        <ThemePicker />
-      </header>
-      <main id="main" className="players-main">
-        {username ? <PlayerProfileView username={username} /> : <PlayerSearch />}
-      </main>
-      <SiteFooter />
-    </div>
-  );
+export default function PlayerContent({ username }: { username?: string }) {
+  return username ? <PlayerProfileView username={username} /> : <PlayerSearch />;
 }

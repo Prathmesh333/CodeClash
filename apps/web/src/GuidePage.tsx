@@ -1,9 +1,10 @@
 import SiteFooter from './SiteFooter';
+import { BrandLink } from './BrandReveal';
 export default function GuidePage() {
   return (
     <>
       <header className="legal-header">
-        <a href="/">CodeClash</a>
+        <BrandLink />
         <a href="/login">Sign in</a>
       </header>
       <main className="legal-page" id="main">

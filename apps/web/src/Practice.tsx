@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { BrandSpinner } from './BrandReveal';
 import { api } from './api';
 import { usePythonRun, PythonResults } from './python/usePythonRun';
 import './practice.css';
@@ -38,6 +39,7 @@ type Problem = Entry & {
 export default function Practice({ userId }: { userId: string }) {
   const [catalog, setCatalog] = useState<Entry[]>([]),
     [problem, setProblem] = useState<Problem | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const [source, setSource] = useState(''),
     [topic, setTopic] = useState(''),
     [difficulty, setDifficulty] = useState(''),
@@ -62,6 +64,9 @@ export default function Practice({ userId }: { userId: string }) {
       })
       .catch((e) => {
         if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) setCatalogLoading(false);
       });
     return () => {
       cancelled = true;
@@ -210,6 +215,8 @@ export default function Practice({ userId }: { userId: string }) {
       setBusy(false);
     }
   }
+  if (catalogLoading) return <BrandSpinner label="Loading the problem library…" />;
+
   return (
     <div className="practice-page">
       <header>
@@ -454,7 +461,7 @@ export default function Practice({ userId }: { userId: string }) {
                         )}
                       </div>
                       <div className="practice-monaco">
-                        <Suspense fallback={<p>Loading editor…</p>}>
+                        <Suspense fallback={<BrandSpinner label="Loading Python editor…" />}>
                           <CodeEditor
                             value={source}
                             onChange={setSource}

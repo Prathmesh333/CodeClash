@@ -127,7 +127,8 @@ test('expired sessions return the player to login instead of keeping the app vis
     await route.fulfill({ status: 401, json: { message: 'Sign in to enter the arena.' } });
   });
   await page.getByRole('button', { name: /^Find a (casual )?match$/ }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Welcome to CodeClash.' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => location.pathname)).toBe('/login');
   await expect(page.locator('.player-dashboard')).toHaveCount(0);
 });
 
