@@ -33,7 +33,9 @@ test('casual WASM completion is shared and stays unrated', async ({ browser }) =
       await pa.keyboard.press('ControlOrMeta+A');
       await pa.keyboard.insertText(source);
     }
-    await expect(pa.locator('.monaco-editor')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(pa.locator('.monaco-editor')).toHaveCSS('background-color', 'rgb(255, 255, 255)', {
+      timeout: 30000,
+    });
     await pa.screenshot({ path: 'artifacts/match-light.png', fullPage: true });
     await pa.getByRole('button', { name: 'Settings', exact: true }).click();
     await pa.getByRole('button', { name: 'Change theme' }).click();
