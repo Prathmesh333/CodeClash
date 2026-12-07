@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { BrandSpinner } from './BrandReveal';
 import { useTheme, type Theme } from './themes';
 import Editor, { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor/editor/editor.api';
@@ -26,7 +27,7 @@ export default function CodeEditor({
       theme="arena"
       value={value}
       onChange={(v) => onChange(v ?? '')}
-      loading={<div className="editor-loading">Loading Python editor…</div>}
+      loading={<BrandSpinner label="Loading Python editor…" compact />}
       beforeMount={() => applyEditorTheme(theme)}
       onMount={(editor) => {
         applyEditorTheme(theme);

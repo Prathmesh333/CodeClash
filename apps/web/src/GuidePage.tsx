@@ -1,9 +1,10 @@
 import SiteFooter from './SiteFooter';
+import { BrandLink } from './BrandReveal';
 export default function GuidePage() {
   return (
     <>
       <header className="legal-header">
-        <a href="/">CodeClash</a>
+        <BrandLink />
         <a href="/login">Sign in</a>
       </header>
       <main className="legal-page" id="main">
@@ -11,8 +12,8 @@ export default function GuidePage() {
         <p>
           CodeClash brings a competitive edge to solving data structures and algorithms problems.
           Play a live one-on-one coding duel, or work through an original question on your own.
-          Python runs in your browser, so you can start without installing a local development
-          environment.
+          In ranked duels, the server judge checks your solution against hidden tests and returns a
+          verified result.
         </p>
         <section>
           <h2>How a coding duel works</h2>
@@ -48,24 +49,24 @@ export default function GuidePage() {
           </p>
         </section>
         <section>
-          <h2>What does browser execution mean?</h2>
+          <h2>How are solutions checked?</h2>
           <p>
-            Your Python code runs on your device through WebAssembly. The first run downloads the
-            Python runtime; later runs can use cached files. Results and execution times depend on
-            your device. A browser-reported pass is not a verified server verdict.
+            Ranked submissions go to the server judge. Public examples, casual checks, and solo
+            practice run on your device. Only a verified ranked result can affect your rating.
           </p>
         </section>
         <section>
           <h2>Does a duel change my rating?</h2>
           <p>
-            No. The current casual beta does not change ratings. An authoritative judge and further
-            fairness testing are needed before verified ranked play is enabled.
+            Ranked duels update your rating after a verified result. The first accepted solution
+            wins. If nobody fully solves the problem, verified partial scores decide the result at
+            the deadline. Casual matches leave your rating unchanged.
           </p>
         </section>
         <section>
           <h2>Is CodeClash free?</h2>
           <p>
-            The current casual beta and solo practice are free to use. You need an account to enter
+            Duels and solo practice are free to use. You need an account to enter
             the app and save progress.
           </p>
         </section>

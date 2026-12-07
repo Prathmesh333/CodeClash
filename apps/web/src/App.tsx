@@ -1,5 +1,5 @@
 import Presence from './Presence';
-import { BrandSpinner } from './BrandReveal';
+import { BrandLink, BrandSpinner } from './BrandReveal';
 import SplitPane from './SplitPane';
 import CustomRun from './python/CustomRun';
 import AuthPage from './AuthPage';
@@ -12,10 +12,15 @@ import { usePythonRun, PythonResults } from './python/usePythonRun';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from '../../../packages/shared/game';
 import { rank } from '../../../packages/shared/game';
+import { playerPath } from '../../../packages/shared/players';
 import type { Snapshot } from '../../../packages/protocol';
 import { api } from './api';
+const scoringGroupLabels = { small: 'Small inputs', edge: 'Edge cases', full: 'Full constraints' };
 const Practice = lazy(() => import('./Practice'));
 const CodeEditor = lazy(() => import('./CodeEditor'));
+const PlayerProfileView = lazy(() =>
+  import('./Players').then((module) => ({ default: module.PlayerProfileView })),
+);
 type Health = {
   local: boolean;
   judge: string;
@@ -23,12 +28,14 @@ type Health = {
   google?: boolean;
   email?: boolean;
   casual?: boolean;
+  ranked?: boolean;
 };
 type Queue = {
   state: 'IDLE' | 'QUEUED' | 'MATCHED';
   joinedAt?: number;
   waiting?: number;
   matchId?: string;
+  mode?: 'casual' | 'ranked';
 };
 type History = {
   id: string;
@@ -37,10 +44,12 @@ type History = {
   finished_at: number;
   outcome_json: string;
 };
-type Page = 'arena' | 'leaderboard' | 'history' | 'practice' | 'settings';
+type Page = 'arena' | 'leaderboard' | 'history' | 'practice' | 'settings' | 'profile';
 function pageFromUrl(): Page {
   const view = new URL(location.href).searchParams.get('view');
-  return ['leaderboard', 'history', 'practice'].includes(view ?? '') ? (view as Page) : 'arena';
+  return ['leaderboard', 'history', 'practice', 'profile'].includes(view ?? '')
+    ? (view as Page)
+    : 'arena';
 }
 const icons = {
   arena: (
@@ -85,14 +94,6 @@ function Icon({ name }: { name: keyof typeof icons }) {
       aria-hidden="true"
     >
       {icons[name]}
-    </svg>
-  );
-}
-function Mark() {
-  return (
-    <svg width="40" height="40" viewBox="0 0 132 92" aria-hidden="true" fill="var(--cc-text)">
-      <path d="M49 18 13 46 49 74 49 59 32 46 49 33Z M83 18 119 46 83 74 83 59 100 46 83 33Z" />
-      <path fill="var(--cc-lime)" d="M70 6 47 86H63L86 6Z" />
     </svg>
   );
 }
@@ -145,8 +146,10 @@ export default function App() {
     [busy, setBusy] = useState(false);
   const [queue, setQueue] = useState<Queue>({ state: 'IDLE' }),
     [matchId, setMatchId] = useState<string | null>(sessionStorage.getItem('matchId'));
-  const [players, setPlayers] = useState<User[]>([]),
-    [history, setHistory] = useState<History[]>([]);
+  const [players, setPlayers] = useState<(User & { public_profile?: number })[] | null>(null),
+    [history, setHistory] = useState<History[] | null>(null);
+  const [leaderboardError, setLeaderboardError] = useState('');
+  const [historyError, setHistoryError] = useState('');
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (loading) {
@@ -165,6 +168,7 @@ export default function App() {
             leaderboard: 'Leaderboard',
             history: 'Match history',
             settings: 'Settings',
+            profile: 'Profile',
           }[page];
     document.title =
       !user && location.pathname === '/'
@@ -255,14 +259,31 @@ export default function App() {
   }, [user?.id, matchId, busy, queue.state]);
   useEffect(() => {
     if (!user) return;
-    if (page === 'leaderboard')
-      api<{ players: User[] }>('/leaderboard')
-        .then((r) => setPlayers(r.players))
-        .catch((e) => setError(e.message));
-    if ((page === 'history' || (page === 'arena' && !matchId)) && user)
-      api<{ matches: History[] }>('/matches')
-        .then((r) => setHistory(r.matches))
-        .catch((e) => setError(e.message));
+    const controller = new AbortController();
+    const { signal } = controller;
+    if (page === 'leaderboard') {
+      setLeaderboardError('');
+      api<{ players: (User & { public_profile?: number })[] }>(
+        '/leaderboard', undefined, undefined, signal,
+      )
+        .then(({ players }) => {
+          if (!signal.aborted) setPlayers(players);
+        })
+        .catch(() => {
+          if (!signal.aborted) setLeaderboardError('Couldn’t load the leaderboard.');
+        });
+    }
+    if (page === 'history') {
+      setHistoryError('');
+      api<{ matches: History[] }>('/matches', undefined, undefined, signal)
+        .then(({ matches }) => {
+          if (!signal.aborted) setHistory(matches);
+        })
+        .catch(() => {
+          if (!signal.aborted) setHistoryError('Couldn’t load your match history.');
+        });
+    }
+    return () => controller.abort();
   }, [page, user?.id, matchId]);
   async function action(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -275,7 +296,7 @@ export default function App() {
       setBusy(false);
     }
   }
-  function join() {
+  function join(mode?: Queue['mode']) {
     if (user?.profile_complete === 0) {
       setProfileOpen(true);
       return;
@@ -287,7 +308,7 @@ export default function App() {
     setPage('arena');
     void action(async () => {
       setMatchId(null);
-      const q = await api<Queue>('/matchmaking/join', {});
+      const q = await api<Queue>('/matchmaking/join', { mode });
       setQueue(q);
       if (q.matchId) setMatchId(q.matchId);
     });
@@ -318,21 +339,14 @@ export default function App() {
         Skip to content
       </a>
       <header className="cc-header">
-        <a
-          className="cc-brand"
-          href="#"
-          aria-label="CodeClash home"
+        <BrandLink
+          href="/app"
           onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             e.preventDefault();
             setPage('arena');
           }}
-        >
-          <Mark />
-          <span className="cc-brand-name">
-            <span>CODE</span>
-            <span>CLASH</span>
-          </span>
-        </a>
+        />
         <nav aria-label="Main navigation">
           {(['arena', 'practice', 'leaderboard', 'history'] as Page[]).map((p) => (
             <button
@@ -351,7 +365,24 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <Presence key={user.id} userId={user.id} />
         <div className="topbar-right">
+          <a
+            className="button secondary navbar-profile"
+            href="/app?view=profile"
+            aria-label="Your profile"
+            aria-current={page === 'profile' ? 'page' : undefined}
+            title="Your profile"
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              setPage('profile');
+            }}
+          >
+            <span className={`avatar avatar-${user.avatar_color ?? 'blue'}`} aria-hidden="true">
+              {(user.profile_complete === 0 ? 'You' : user.username).slice(0, 2).toUpperCase()}
+            </span>
+          </a>
           <button
             className="button secondary"
             aria-haspopup="dialog"
@@ -362,7 +393,6 @@ export default function App() {
           </button>
         </div>
       </header>
-      <Presence userId={user.id} />
       {settingsOpen && (
         <Settings
           onClose={() => setSettingsOpen(false)}
@@ -422,10 +452,14 @@ export default function App() {
             </div>
           )}
           {loading ? (
-            <div className="empty-state">
-              <span className="spinner" />
-              Connecting to the arena…
-            </div>
+            <BrandSpinner label="Connecting to the arena…" />
+          ) : page === 'profile' ? (
+            <Suspense fallback={<BrandSpinner label="Loading profile…" />}>
+              <PlayerProfileView
+                key={JSON.stringify([user.id, user.username, user.bio, user.avatar_color, user.profile_complete])}
+                editProfile={() => setProfileOpen(true)}
+              />
+            </Suspense>
           ) : page === 'practice' ? (
             <Suspense fallback={<BrandSpinner label="Loading practice…" />}>
               <Practice userId={user.id} />
@@ -435,16 +469,14 @@ export default function App() {
               <>
                 <Dashboard
                   user={user}
-                  matches={history}
                   casual={health?.casual ?? false}
+                  ranked={health?.ranked ?? false}
                   unavailable={
                     !!health && !health.local && !health.casual && health.judge !== 'configured'
                   }
                   busy={busy}
-                  queued={queue.state === 'QUEUED'}
+                  queuedMode={queue.state === 'QUEUED' ? queue.mode ?? (health?.casual ? 'casual' : 'ranked') : undefined}
                   join={join}
-                  navigate={setPage}
-                  editProfile={() => setProfileOpen(true)}
                 />
                 {queue.state === 'QUEUED' && (
                   <QueueCard
@@ -460,46 +492,56 @@ export default function App() {
             <>
               <h1 className="page-title">Leaderboard</h1>
               <p className="page-intro">
-                Verified ranked play is in development. Casual matches do not affect ratings.
+                Verified ranked matches count toward the leaderboard. Casual matches leave ratings unchanged.
               </p>
-              <div className="table-card">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Position</th>
-                      <th>Player</th>
-                      <th>Rank</th>
-                      <th>MMR</th>
-                      <th>Wins</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {players.map((p, i) => (
-                      <tr key={p.id} className={p.id === user?.id ? 'you-row' : ''}>
-                        <td className="position">{String(i + 1).padStart(2, '0')}</td>
-                        <td>
-                          <span className={`avatar inline avatar-${p.avatar_color ?? 'blue'}`}>
-                            {p.username.slice(0, 2).toUpperCase()}
-                          </span>
-                          {p.username}
-                          {p.id === user?.id && <span className="you-tag">YOU</span>}
-                        </td>
-                        <td>{rank(p.rating)}</td>
-                        <td className="rating-cell">{p.rating}</td>
-                        <td>{p.wins}</td>
+              <a className="button secondary" href="/players">Find players</a>
+              {leaderboardError && (
+                <p className="error-banner" role="alert">{leaderboardError}</p>
+              )}
+              {players && (
+                <div className="table-card">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Position</th>
+                        <th>Player</th>
+                        <th>Rank</th>
+                        <th>MMR</th>
+                        <th>Wins</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {!players.length && (
-                  <div className="empty-state">No verified ranked results yet.</div>
-                )}
-              </div>
+                    </thead>
+                    <tbody>
+                      {players.map((p, i) => (
+                        <tr key={p.id} className={p.id === user?.id ? 'you-row' : ''}>
+                          <td className="position">{String(i + 1).padStart(2, '0')}</td>
+                          <td>
+                            <span className={`avatar inline avatar-${p.avatar_color ?? 'blue'}`}>
+                              {p.username.slice(0, 2).toUpperCase()}
+                            </span>
+                            {p.public_profile === 1 ? (
+                              <a className="player-name-link" href={playerPath(p.username)}>{p.username}</a>
+                            ) : p.username}
+                            {p.id === user?.id && <span className="you-tag">YOU</span>}
+                          </td>
+                          <td>{rank(p.rating)}</td>
+                          <td className="rating-cell">{p.rating}</td>
+                          <td>{p.wins}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {players.length === 0 && (
+                    <div className="empty-state">No verified ranked results yet.</div>
+                  )}
+                </div>
+              )}
+              {!players && !leaderboardError && <BrandSpinner label="Loading leaderboard…" />}
             </>
           ) : (
             <>
               <h1 className="page-title">Match history</h1>
               <p className="page-intro">Your completed matches and their final outcomes.</p>
+              {historyError && <p className="error-banner" role="alert">{historyError}</p>}
               {!user ? (
                 <div className="empty-state">
                   <Icon name="history" />
@@ -508,12 +550,14 @@ export default function App() {
                     Sign in
                   </button>
                 </div>
+              ) : !history ? (
+                !historyError && <BrandSpinner label="Loading match history…" />
               ) : !history.length ? (
                 <div className="empty-state">
                   <Icon name="arena" />
                   <h2>No completed matches yet.</h2>
                   <p>Play your first match to start building your record.</p>
-                  <button className="button primary" onClick={join}>
+                  <button className="button primary" onClick={() => join()}>
                     Enter the arena
                   </button>
                 </div>
@@ -620,10 +664,10 @@ function QueueCard({ queue, cancel }: { queue: Queue; cancel: () => void }) {
     <section className="queue-card" aria-live="polite">
       <span className="radar" ref={radarRef} aria-hidden="true" />
       <div>
-        <strong>Looking for your next opponent</strong>
+        <strong>Looking for {queue.mode === 'ranked' ? 'a ranked' : 'your next'} opponent</strong>
         <p>
-          Matching near your rating · {Math.floor((now - (queue.joinedAt ?? now)) / 1000)}s ·{' '}
-          {queue.waiting ?? 1} in queue
+          {queue.mode === 'ranked' ? 'Matching near your rating' : 'Searching for a player'} ·{' '}
+          {Math.max(0, Math.floor((now - (queue.joinedAt ?? now)) / 1000))}s
         </p>
       </div>
       <button className="button secondary" onClick={cancel}>
@@ -819,8 +863,7 @@ function MatchView({
   if (!game)
     return (
       <div className="empty-state">
-        <span className="spinner" />
-        Joining your match…
+        <BrandSpinner label="Joining your match…" compact />
         <button className="button secondary" onClick={onLeave}>
           Back to arena
         </button>
@@ -940,12 +983,25 @@ function MatchView({
                 <p>
                   {game.outcome?.reason} {game.settled ? 'Result saved.' : 'Saving result…'}
                 </p>
+                {game.outcome?.scores && (
+                  <p>
+                    {game.players
+                      .map(
+                        (player, index) => `${player.username} ${game.outcome!.scores![index]}/100`,
+                      )
+                      .join(' · ')}
+                  </p>
+                )}
+                {game.outcome?.solveTimeMs !== undefined && (
+                  <p>First full solve in {Math.floor(game.outcome.solveTimeMs / 1000)} seconds.</p>
+                )}
               </div>
               <div className="result-actions">
                 <button className="button primary" onClick={onLeave}>
                   Back to arena
                 </button>
-                {now - (game.finishedAt ?? 0) < 30000 && game.settled && (
+                {now - (game.finishedAt ?? 0) < 30000 &&
+                 game.settled && (game.mode === 'casual' || !health?.casual) && (
                   <button
                     className="button secondary"
                     disabled={busy || game.rematchVotes.includes(user.id)}
@@ -960,9 +1016,11 @@ function MatchView({
             </section>
           )}
           {game.phase === 'RESOLVING' && (
-            <div className="setup-note" aria-live="polite">
-              <span className="spinner" />
-              Checking the final submissions. Earlier submissions keep their place.
+            <div className="setup-note">
+              <BrandSpinner
+                label="Checking submissions. Your original submission time still counts."
+                compact
+              />
             </div>
           )}
           {game.problem && (
@@ -994,6 +1052,13 @@ function MatchView({
                       </div>
                       <h2>{game.problem.title}</h2>
                       <p>{game.problem.statement}</p>
+                      {game.scoringVersion === 1 && (
+                        <p>
+                          Small inputs: 30 points. Edge cases: 30 points. Full constraints: 40
+                          points. The first full solve wins. Otherwise, your best submission counts
+                          at the deadline.
+                        </p>
+                      )}
                       <h3>Input</h3>
                       <p>{game.problem.inputFormat}</p>
                       <h3>Output</h3>
@@ -1033,7 +1098,7 @@ function MatchView({
                             <div>
                               <strong className={s.verdict === 'AC' ? 'accepted' : ''}>
                                 {s.verdict === 'PENDING'
-                                  ? 'Judging…'
+                                  ? s.waitingForJudge ? 'Waiting for a judge slot…' : 'Judging…'
                                   : s.verdict === 'JUDGE_ERROR'
                                     ? 'Judge unavailable'
                                     : s.verdict}
@@ -1041,8 +1106,21 @@ function MatchView({
                               <span>
                                 {s.kind === 'run' ? 'Public examples' : 'Hidden tests'} ·{' '}
                                 {new Date(s.receiptMs).toLocaleTimeString()}
+                                {s.score ? ` · ${s.score.points}/100 points` : ''}
                               </span>
                             </div>
+                            {s.score && (
+                              <p>
+                                {s.score.groups
+                                  .map(
+                                    (group) =>
+                                      scoringGroupLabels[group.id] +
+                                      ': ' +
+                                      (group.verdict === 'AC' ? 'passed' : group.verdict),
+                                  )
+                                  .join(' · ')}
+                              </p>
+                            )}
                             {s.output && <pre>{s.output}</pre>}
                           </article>
                         ))
@@ -1110,6 +1188,7 @@ function MatchView({
               </span>
               <button
                 className="text-button"
+                disabled={game.phase === 'RESOLVING'}
                 onClick={() => {
                   if (
                     window.confirm(

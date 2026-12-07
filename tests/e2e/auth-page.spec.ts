@@ -67,8 +67,16 @@ test('opening page is responsive, uses reduced motion and submits provider reque
   await page.getByLabel('Or use your email').fill('player@example.com');
   await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
   await expect(page.getByRole('status')).toHaveText('Check your inbox.');
-  await page.screenshot({ path: 'artifacts/auth-desktop.png', fullPage: true });
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const theme = await page.getByRole('button', { name: 'Change theme' }).boundingBox();
+  const card = await page.locator('#access').boundingBox();
+  const headline = await page.locator('#auth-title').boundingBox();
+  const preview = await page.locator('.auth-match').boundingBox();
+  expect(Math.abs(theme!.x + theme!.width - card!.x - card!.width)).toBeLessThan(2);
+  expect(Math.abs(preview!.y + preview!.height - card!.y - card!.height)).toBeLessThan(2);
+  expect(Math.abs(headline!.x - preview!.x)).toBeLessThan(2);
+  await page.screenshot({ path: 'artifacts/auth-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'Change theme' }).click();
   const picker = page.getByRole('dialog', { name: 'Make the arena yours.' });
   await picker.locator('.theme-option').nth(2).click();
@@ -91,7 +99,8 @@ test('opening page is responsive, uses reduced motion and submits provider reque
   ).toBe('none');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.getByRole('link', { name: /Continue with Google/ })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByRole('link', { name: /Continue with Google/ })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: 'artifacts/auth-mobile.png', fullPage: true });
   await page.getByRole('link', { name: 'Skip to sign in' }).focus();
   await page.keyboard.press('Enter');
@@ -127,7 +136,8 @@ test('expired sessions return the player to login instead of keeping the app vis
     await route.fulfill({ status: 401, json: { message: 'Sign in to enter the arena.' } });
   });
   await page.getByRole('button', { name: /^Find a (casual )?match$/ }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Welcome to CodeClash.' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => location.pathname)).toBe('/login');
   await expect(page.locator('.player-dashboard')).toHaveCount(0);
 });
 

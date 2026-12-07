@@ -1,3 +1,5 @@
+import { validateScore, type SubmissionScore } from '../../../packages/shared/scoring';
+import { executeJudge, judgeConfigured } from './judge';
 import { DurableObject } from 'cloudflare:workers';
 import {
   advance,
@@ -5,6 +7,7 @@ import {
   finish,
   newGame,
   resolve,
+  resolutionDeadline,
   RULES,
   terminal,
   type Game,
@@ -57,6 +60,16 @@ export class MatchDO extends DurableObject<Env> {
           mode: Game['mode'];
         };
         g = newGame(p.id, p.players, p.problemId, Date.now(), p.mode);
+        if (
+          g.mode === 'ranked' &&
+          this.env.PARTIAL_SCORING === 'true' &&
+          (!this.env.JUDGE ||
+            (this.env.APP_ENV === 'local' && this.env.TEST_EVIDENCE === 'true'))
+        ) {
+          if (!judgeConfigured(this.env) || !(await this.scoringSuite(g)))
+            throw new Error('Ranked scoring suite unavailable');
+          g.scoringVersion = 1;
+        }
         await this.problem(g);
         await this.save(g);
       }
@@ -118,10 +131,19 @@ export class MatchDO extends DurableObject<Env> {
         if (g.players.every((p) => p.ready)) {
           g.phase = 'COUNTDOWN';
           g.startedAt = now + RULES.countdown;
-          g.endsAt = g.startedAt + RULES.duration;
+          const testDuration = Number(this.env.TEST_MATCH_DURATION_MS);
+          const duration =
+            this.env.APP_ENV === 'local' &&
+            this.env.TEST_EVIDENCE === 'true' &&
+            Number.isSafeInteger(testDuration) &&
+            testDuration >= 1000 &&
+            testDuration <= RULES.duration
+              ? testDuration
+              : RULES.duration;
+          g.endsAt = g.startedAt + duration;
         }
       }
-    } else if (path === '/forfeit' && !terminal(g)) {
+    } else if (path === '/forfeit' && !terminal(g) && g.phase !== 'RESOLVING') {
       if (['WAITING_READY', 'COUNTDOWN'].includes(g.phase))
         finish(g, now, null, 'Match cancelled before start', 'CANCELLED');
       else {
@@ -161,6 +183,12 @@ export class MatchDO extends DurableObject<Env> {
         'Provide Python source and problem version 1.',
       );
       assert(
+        parsed.data.source.trim().length > 0,
+        400,
+        'EMPTY_SOURCE',
+        'Enter Python code before submitting.',
+      );
+      assert(
         new TextEncoder().encode(parsed.data.source).length <= 65536,
         413,
         'TOO_LARGE',
@@ -192,7 +220,7 @@ export class MatchDO extends DurableObject<Env> {
         'This match is no longer accepting code.',
       );
       assert(
-        this.env.JUDGE_ENABLED === 'true' && this.env.JUDGE,
+        judgeConfigured(this.env),
         503,
         'JUDGE_UNAVAILABLE',
         'Python judging is not available yet. Your code is saved in this browser.',
@@ -264,6 +292,7 @@ export class MatchDO extends DurableObject<Env> {
       startedAt: g.startedAt,
       endsAt: g.endsAt,
       mode: g.mode,
+      scoringVersion: g.scoringVersion,
       revision: g.revision,
       forfeits: g.forfeits,
       resolutionAt: g.resolutionAt,
@@ -292,6 +321,8 @@ export class MatchDO extends DurableObject<Env> {
             receiptMs: s.receiptMs,
             verdict: s.verdict,
             runtimeMs: s.runtimeMs,
+            ...(s.waitingForJudge ? { waitingForJudge: true } : {}),
+            ...(s.score ? { score: s.score } : {}),
             ...(s.kind === 'run'
               ? { output: (await this.ctx.storage.get<string>('output:' + s.id))?.slice(0, 2048) }
               : {}),
@@ -345,6 +376,16 @@ export class MatchDO extends DurableObject<Env> {
       this.send(ws, JSON.stringify(await this.envelope(g, a.uid)));
     }
   }
+  private async scoringSuite(game: Game): Promise<unknown[] | undefined> {
+    const row = await this.problem(game);
+    const version = (JSON.parse(row.public_json) as PublicProblem).version;
+    const suite = await this.env.DB.prepare(
+      'SELECT groups_json FROM ranked_suites WHERE problem_id=? AND problem_version=? AND scoring_version=1',
+    ).bind(game.problemId, version).first<{ groups_json: string }>();
+    if (!suite) return;
+    const groups: unknown = JSON.parse(suite.groups_json);
+    return Array.isArray(groups) && groups.length === 3 ? groups : undefined;
+  }
   async problem(g: Game) {
     let row = await this.ctx.storage.get<{ public_json: string; private_json: string }>('problem');
     if (!row) {
@@ -366,16 +407,17 @@ export class MatchDO extends DurableObject<Env> {
     if (!terminal(g)) {
       if (g.phase === 'WAITING_READY') next = g.createdAt + RULES.readyTimeout;
       else if (g.phase === 'COUNTDOWN') next = g.startedAt!;
-      else {
-        // Past cutoffs must not create a 100 ms alarm loop while the judge is resolving.
+      else if (g.phase === 'ACTIVE') {
         const deadlines = [g.endsAt!, ...g.players.map((p) => p.lastSeen + RULES.grace)].filter(
           (t) => t > now,
         );
         next = Math.min(...deadlines);
       }
-      if (g.resolutionAt) next = Math.min(next, g.resolutionAt + RULES.resolution);
-      if (g.submissions.some((s) => s.verdict === 'PENDING' || s.verdict === 'JUDGE_ERROR'))
-        next = Math.min(next, now + 1000);
+      next = Math.min(next, resolutionDeadline(g) ?? Infinity);
+      for (const s of g.submissions) {
+        if (s.verdict === 'PENDING' || (s.verdict === 'JUDGE_ERROR' && s.attempt < 2))
+          next = Math.min(next, s.leaseUntil ?? now + 100);
+      }
     } else if (!g.settled) next = now + 3000;
     if (g.submissions.some((s) => s.auditPending)) next = Math.min(next, now + 1000);
     if (terminal(g) && g.rematchVotes.length === 2 && !g.nextMatchId && now - g.finishedAt! < 60000)
@@ -405,8 +447,8 @@ export class MatchDO extends DurableObject<Env> {
       const source = await this.ctx.storage.get<string>('source:' + s.id);
       if (source === undefined) throw new Error('Durable source missing');
       await this.env.DB.prepare(
-        `INSERT INTO submissions(id,match_id,user_id,idempotency_key,kind,language,source,source_hash,receipt_ms,receipt_seq,job_id,attempt_token,verdict,runtime_ms,created_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET verdict=excluded.verdict,runtime_ms=excluded.runtime_ms,attempt_token=excluded.attempt_token`,
+        `INSERT INTO submissions(id,match_id,user_id,idempotency_key,kind,language,source,source_hash,receipt_ms,receipt_seq,job_id,attempt_token,verdict,runtime_ms,created_at,score_json)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET verdict=excluded.verdict,runtime_ms=excluded.runtime_ms,attempt_token=excluded.attempt_token,score_json=excluded.score_json`,
       )
         .bind(
           s.id,
@@ -424,6 +466,7 @@ export class MatchDO extends DurableObject<Env> {
           s.verdict,
           s.runtimeMs ?? null,
           s.receiptMs,
+          s.score ? JSON.stringify(s.score) : null,
         )
         .run();
       s.auditPending = false;
@@ -569,14 +612,16 @@ export class MatchDO extends DurableObject<Env> {
               s.attempt < 2
             ) {
               s.attempt++;
-              s.leaseUntil = now + 45000;
+              s.leaseUntil = now + 50000;
               s.verdict = 'PENDING';
+              s.waitingForJudge = false;
               s.auditPending = true;
               dispatch.push({ ...s });
             } else if (s.verdict === 'PENDING' && s.leaseUntil! <= now && s.attempt >= 2) {
               s.verdict = 'JUDGE_ERROR';
               s.auditPending = true;
               resolve(g, now);
+              if (terminal(g)) break;
             }
           }
         await this.save(g);
@@ -648,26 +693,72 @@ export class MatchDO extends DurableObject<Env> {
       );
     advance(g, now);
   }
+  private async deferJudge(submission: Submission, retryAfter: number) {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      try {
+        const game = await this.ctx.storage.get<Game>('game');
+        if (!game || terminal(game)) return;
+        const current = game.submissions.find((item) => item.id === submission.id);
+        if (current?.attempt !== submission.attempt || current.verdict !== 'PENDING') return;
+        // An admission refusal started no remote job. Keep it pending without spending a retry.
+        current.attempt--;
+        current.judgeCapacityDelayed = true;
+        current.waitingForJudge = true;
+        current.leaseUntil = Date.now() + retryAfter + Math.floor(Math.random() * 1500);
+        current.auditPending = true;
+        await this.save(game);
+        await this.broadcast(game);
+      } catch {
+        console.error(JSON.stringify({ event: 'judge_defer_failed', submissionId: submission.id }));
+      }
+    });
+  }
   async execute(s: Submission) {
-    let result: { verdict: Verdict; output?: string; runtimeMs?: number } = {
-      verdict: 'JUDGE_ERROR',
-    };
+    let result: { verdict: Verdict; output?: string; runtimeMs?: number; score?: SubmissionScore } =
+      {
+        verdict: 'JUDGE_ERROR',
+      };
     try {
-      const g = (await this.ctx.storage.get<Game>('game'))!;
-      const row = await this.problem(g);
-      const source = await this.ctx.storage.get<string>('source:' + s.id);
-      if (source === undefined) throw new Error('Source missing');
-      const tests =
-        s.kind === 'run' ? JSON.parse(row!.public_json).examples : JSON.parse(row!.private_json);
-      const response = await this.env.JUDGE!.fetch('https://judge/execute', {
-        method: 'POST',
-        body: JSON.stringify({ id: s.id, attempt: s.attempt, source, tests, kind: s.kind }),
-        signal: AbortSignal.timeout(44000),
-      });
+      const g = await this.ctx.storage.get<Game>('game');
+      if (!g || terminal(g)) return;
+      const grouped = g.scoringVersion === 1 && s.kind === 'submit';
+      const response = await executeJudge(
+        this.env,
+        async () => {
+          const source = await this.ctx.storage.get<string>('source:' + s.id);
+          if (source === undefined) throw new Error('Source missing');
+          const job = { id: s.id, attempt: s.attempt, source, kind: s.kind };
+          if (grouped) {
+            const groups = await this.scoringSuite(g);
+            if (!groups) throw new Error('Scoring suite unavailable');
+            return JSON.stringify({ ...job, scoringVersion: 1, groups });
+          }
+          const row = await this.problem(g);
+          const tests = s.kind === 'run' ? JSON.parse(row.public_json).examples : JSON.parse(row.private_json);
+          return JSON.stringify({ ...job, tests });
+        },
+        AbortSignal.timeout(44000),
+      );
+      if (response.status === 429 && this.env.JUDGE_URL && !this.env.JUDGE) {
+        const retrySeconds = Number(response.headers.get('Retry-After')) || 5;
+        await this.deferJudge(s, 1000 * Math.min(60, Math.max(1, retrySeconds)));
+        return;
+      }
       if (response.ok) {
         const payload = (await response.json()) as typeof result;
-        if (['AC', 'WA', 'RE', 'TLE', 'MLE', 'OLE', 'JUDGE_ERROR'].includes(payload.verdict))
-          result = payload;
+        if (['AC', 'WA', 'RE', 'TLE', 'MLE', 'OLE'].includes(payload.verdict)) {
+          const score = grouped ? validateScore(payload.score) : undefined;
+          const expectedVerdict = score
+            ? (score.groups.find((group) => group.verdict !== 'AC')?.verdict ?? 'AC')
+            : undefined;
+          if (!grouped || expectedVerdict === payload.verdict)
+            result = {
+              verdict: payload.verdict,
+              runtimeMs: payload.runtimeMs,
+              output: payload.output,
+              score,
+            };
+        }
       }
     } catch {
       /* Fail closed as infrastructure error; never substitute a contestant verdict. */
@@ -679,7 +770,9 @@ export class MatchDO extends DurableObject<Env> {
         const current = g.submissions.find((x) => x.id === s.id);
         if (!current || current.attempt !== s.attempt || current.verdict !== 'PENDING') return;
         current.verdict = result.verdict;
+        current.waitingForJudge = false;
         current.runtimeMs = result.runtimeMs;
+        current.score = result.score;
         current.auditPending = true;
         if (current.kind === 'run') current.output = result.output?.slice(0, 65536);
         current.leaseUntil = Date.now() + 3000;

@@ -4,6 +4,7 @@ import GuidePage from './GuidePage';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import PlayersPage from './PlayersPage';
 import LegalPage, { legalPaths } from './LegalPage';
 import { initializeStorage } from './storage';
 import './styles.css';
@@ -17,11 +18,14 @@ import './auth.css';
 import './dashboard.css';
 import './motion.css';
 import { initializeTheme } from './themes';
+const publicPlayer = location.pathname.match(/^\/u\/([A-Za-z][A-Za-z0-9_]{2,19})\/?$/);
 initializeStorage();
 initializeTheme();
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {location.pathname.startsWith('/ai-arena') ? (
+    {publicPlayer || ['/players', '/players/'].includes(location.pathname) ? (
+      <PlayersPage username={publicPlayer?.[1]} />
+    ) : location.pathname.startsWith('/ai-arena') ? (
       <AiArena path={location.pathname} />
     ) : discoveryPaths.includes(location.pathname) ? (
       <DiscoveryPage path={location.pathname} />

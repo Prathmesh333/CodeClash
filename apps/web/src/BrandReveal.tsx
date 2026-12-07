@@ -1,15 +1,38 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import './brand-reveal.css';
 
-export function BrandSpinner({ label }: { label: string }) {
+const leftBracket = 'M49 18 13 46 49 74 49 59 32 46 49 33Z';
+const rightBracket = 'M83 18 119 46 83 74 83 59 100 46 83 33Z';
+const slash = 'M70 6 47 86H63L86 6Z';
+
+function BrandMark() {
   return (
-    <div className="brand-loading" role="status">
-      <svg viewBox="0 0 160 92" aria-hidden="true">
-        <g>
-          <path d="M52 18 16 46 52 74 52 59 35 46 52 33Z M108 18 144 46 108 74 108 59 125 46 108 33Z" />
-          <path fill="var(--cc-lime)" d="M88 6 65 86H81L104 6Z" />
-        </g>
-      </svg>
+    <svg width="40" height="40" viewBox="0 0 132 92" aria-hidden="true" fill="var(--cc-text)">
+      <g>
+        <path d={leftBracket} />
+        <path d={rightBracket} />
+        <path fill="var(--cc-lime)" d={slash} />
+      </g>
+    </svg>
+  );
+}
+
+export function BrandLink({ href = '/', ...props }: ComponentPropsWithoutRef<'a'>) {
+  return (
+    <a {...props} className="cc-brand" href={href} aria-label="CodeClash home">
+      <BrandMark />
+      <span className="cc-brand-name">
+        <span>CODE</span>
+        <span>CLASH</span>
+      </span>
+    </a>
+  );
+}
+
+export function BrandSpinner({ label, compact = false }: { label: string; compact?: boolean }) {
+  return (
+    <div className={compact ? 'brand-loading brand-loading-compact' : 'brand-loading'} role="status">
+      <BrandMark />
       <span>{label}</span>
     </div>
   );
@@ -46,11 +69,11 @@ export default function BrandReveal() {
       <div className="brand-reveal-stage">
         <div className="brand-reveal-symbol-wrap" aria-hidden="true">
           <svg className="brand-reveal-symbol" viewBox="0 0 132 92">
-            <path className="brand-reveal-frame" d="M70 6 47 86H63L86 6Z" />
+            <path className="brand-reveal-frame" d={slash} />
             <g className="brand-reveal-turn">
-              <path className="brand-reveal-left" d="M49 18 13 46 49 74 49 59 32 46 49 33Z" />
-              <path className="brand-reveal-slash" d="M70 6 47 86H63L86 6Z" />
-              <path className="brand-reveal-right" d="M83 18 119 46 83 74 83 59 100 46 83 33Z" />
+              <path className="brand-reveal-left" d={leftBracket} />
+              <path className="brand-reveal-slash" d={slash} />
+              <path className="brand-reveal-right" d={rightBracket} />
             </g>
           </svg>
         </div>

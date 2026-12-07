@@ -60,9 +60,7 @@ export default function Settings({
             </p>
             {user.bio && <p>{user.bio}</p>}
           </div>
-          <button className="button secondary" onClick={editProfile}>
-            Edit profile
-          </button>
+          <button className="button secondary" onClick={editProfile}>Edit profile</button>
         </section>
         <section className="settings-section" aria-labelledby="settings-appearance">
           <div>

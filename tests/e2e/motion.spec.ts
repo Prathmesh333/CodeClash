@@ -11,7 +11,7 @@ test('motion reaches sign-in, navigation and dialogs without delaying controls',
   await page.getByRole('button', { name: /AdaByte/ }).click();
   await expect(page.locator('.dashboard-heading h1')).toBeVisible();
   expect(
-    await page.locator('.dashboard-history').evaluate((el) => getComputedStyle(el).animationName),
+    await page.locator('.dashboard-match').first().evaluate((el) => getComputedStyle(el).animationName),
   ).toBe('surface-arrive');
   await page.getByRole('button', { name: 'Leaderboard', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Leaderboard', exact: true })).toBeVisible();
@@ -45,6 +45,34 @@ test('reduced motion dashboard remains usable without decorative entrances', asy
   await page.getByRole('button', { name: 'Leaderboard', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Leaderboard', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'The arena', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Find a match', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Find a (?:casual )?match$/ })).toBeVisible();
   expect(await page.locator('body').innerText()).not.toMatch(/[→↗↘←]/);
+});
+
+test('the public directory uses the app mark and the existing loader in both motion modes', async ({
+  page,
+}) => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/players?q=ada', async (route) => {
+    await pending;
+    await route.fulfill({ json: { players: [] } });
+  });
+  try {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/players?q=ada');
+    const header = page.getByRole('link', { name: 'CodeClash home' });
+    const status = page.getByRole('status').filter({ hasText: 'Searching for players' });
+    await expect(status).toBeVisible();
+    const logo = header.locator('svg');
+    const loader = status.locator('svg');
+    await expect(loader).toHaveAttribute('viewBox', (await logo.getAttribute('viewBox'))!);
+    await expect(status.locator('g')).toHaveCSS('animation-name', 'brand-turn');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(status.locator('g')).toHaveCSS('animation-name', 'none');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally {
+    release();
+  }
+  await expect(page.getByText('No public profiles found.')).toBeVisible();
 });

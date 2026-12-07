@@ -1,0 +1,1 @@
+{ "framework": null, "functions": { "api/execute.mjs": { "maxDuration": 50 } } }

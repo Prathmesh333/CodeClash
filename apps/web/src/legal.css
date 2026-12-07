@@ -1,6 +1,20 @@
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+#root > :is(.app-shell, .auth-page, .ai-arena, .players-page) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .site-footer {
+  width: 100%;
   max-width: 1320px;
-  margin: 0 auto;
+  margin: auto auto 0;
   padding: 30px 40px;
   border-top: 1px solid var(--cc-border);
   display: flex;
@@ -75,13 +89,10 @@
   border-bottom: 1px solid var(--cc-border);
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
   background: var(--cc-surface);
   gap: 20px;
-}
-.legal-header a:first-child {
-  font-family: var(--display);
-  font-size: 23px;
-  font-weight: 700;
 }
 .legal-page {
   max-width: 850px;

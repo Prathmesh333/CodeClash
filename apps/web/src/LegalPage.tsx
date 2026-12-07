@@ -1,6 +1,7 @@
 import { clearDrafts } from './storage';
 import { useEffect, useState, type ReactNode } from 'react';
 import SiteFooter from './SiteFooter';
+import { BrandLink } from './BrandReveal';
 import { api } from './api';
 import type { User } from '../../../packages/shared/game';
 export const legalPaths = ['/privacy', '/cookies', '/terms', '/contact', '/safety'];
@@ -29,9 +30,7 @@ export default function LegalPage({ pathname }: { pathname?: string } = {}) {
   return (
     <>
       <header className="legal-header">
-        <a href="/" aria-label="CodeClash home">
-          CodeClash
-        </a>
+        <BrandLink />
         <a href="/">Back to the arena</a>
       </header>
       <main id="main" className="legal-page">
@@ -98,15 +97,18 @@ export default function LegalPage({ pathname }: { pathname?: string } = {}) {
               <p>
                 Your connection contributes to an aggregate online count while signed in. We do not
                 display a list of online accounts. Your username, avatar color, rating, and
-                statistics may appear in matches and the public leaderboard. Match participants can
-                see their shared result. Your bio is currently shown in your own profile editor.
+                statistics may appear in matches and the leaderboard. Match participants can
+                see their shared result. If you publish your player profile, anyone can find it by
+                username and see your bio, statistics, activity by day and recent practice and
+                match summaries. You can change your profile visibility at any time.
                 Local Python code drafts and browser execution output stay on your device unless you
                 deliberately send them to a server feature.
               </p>
             </Section>
             <Section title="Services we use">
               <p>
-                Cloudflare hosts the website, API, database, and multiplayer rooms. Google and
+                Cloudflare hosts the website, API, database, and multiplayer rooms. Vercel runs
+                Python submissions for ranked duels in isolated sandboxes. Google and
                 GitHub handle sign-in when you choose them. If email sign-in is enabled, Resend
                 delivers sign-in messages. Follow their privacy notices for their own processing:{' '}
                 <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>,{' '}
@@ -295,10 +297,9 @@ export default function LegalPage({ pathname }: { pathname?: string } = {}) {
             </Section>
             <Section title="The current beta">
               <p>
-                CodeClash is currently a free casual Python beta. Browser-reported completion is
-                unverified and does not change ratings. Verified ranked judging and tournaments are
-                not yet available. Ratings, prizes, uninterrupted availability, and perfect judging
-                are not guaranteed.
+                CodeClash is a free Python beta. Ranked duels use server-verified results to update
+                ratings. Casual duels use browser-reported results and leave ratings unchanged.
+                Ranked availability depends on judge capacity.
               </p>
             </Section>
             <Section title="Problems, responsibility, and ending use">

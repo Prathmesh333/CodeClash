@@ -8,6 +8,7 @@ export default function SiteFooter() {
       </div>
       <nav aria-label="Policies and support">
         <a href="/problems">Problems</a>
+        <a href="/players">Find players</a>
         <a href="/learn">Learn</a>
         <a href="/about">About</a>
         <a href="/ai-arena">AI Arena</a>

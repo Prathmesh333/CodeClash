@@ -1,3 +1,5 @@
+import type { SubmissionScore } from './scoring';
+
 export type Verdict = 'PENDING' | 'AC' | 'WA' | 'RE' | 'TLE' | 'MLE' | 'OLE' | 'JUDGE_ERROR';
 export type Phase =
   'WAITING_READY' | 'COUNTDOWN' | 'ACTIVE' | 'RESOLVING' | 'FINISHED' | 'NO_CONTEST' | 'CANCELLED';
@@ -27,11 +29,20 @@ export type Submission = {
   verdict: Verdict;
   attempt: number;
   leaseUntil?: number;
+  judgeCapacityDelayed?: boolean;
+  waitingForJudge?: boolean;
   output?: string;
   runtimeMs?: number;
   auditPending?: boolean;
+  score?: SubmissionScore;
 };
-export type Outcome = { winnerId: string | null; reason: string; rated: boolean };
+export type Outcome = {
+  winnerId: string | null;
+  reason: string;
+  rated: boolean;
+  scores?: [number, number];
+  solveTimeMs?: number;
+};
 export type Game = {
   id: string;
   players: [Player, Player];
@@ -42,6 +53,7 @@ export type Game = {
   problemId: string;
   mode: 'ranked' | 'unrated' | 'casual';
   revision: number;
+  scoringVersion?: 1;
   submissions: Submission[];
   resolutionAt?: number;
   cutoff?: number;
@@ -58,6 +70,7 @@ export const RULES = {
   readyTimeout: 20_000,
   grace: 30_000,
   resolution: 60_000,
+  queuedResolution: 360_000,
   queueTimeout: 120_000,
 };
 export const terminal = (g: Game) => ['FINISHED', 'NO_CONTEST', 'CANCELLED'].includes(g.phase);
@@ -121,16 +134,26 @@ export function finish(
   winnerId: string | null,
   reason: string,
   phase: Phase = 'FINISHED',
+  scores?: [number, number],
+  solveTimeMs?: number,
 ) {
   if (terminal(g)) return;
   g.phase = phase;
   g.finishedAt = now;
-  g.outcome = { winnerId, reason, rated: g.mode === 'ranked' && phase === 'FINISHED' };
+  g.outcome = {
+    winnerId,
+    reason,
+    rated: g.mode === 'ranked' && phase === 'FINISHED',
+    ...(scores ? { scores } : {}),
+    ...(solveTimeMs === undefined ? {} : { solveTimeMs }),
+  };
   g.revision++;
 }
 export function resolve(g: Game, now: number) {
   if (terminal(g) || !['ACTIVE', 'RESOLVING'].includes(g.phase)) return;
-  const subs = g.submissions.filter((s) => s.kind === 'submit');
+  const subs = g.submissions.filter(
+    (s) => s.kind === 'submit' && s.receiptMs < (g.endsAt ?? Infinity),
+  );
   const accepted = subs
     .filter((s) => s.verdict === 'AC' && s.receiptMs <= (g.cutoff ?? Infinity))
     .sort((a, b) => a.receiptMs - b.receiptMs);
@@ -145,13 +168,29 @@ export function resolve(g: Game, now: number) {
     g.cutoff ?? Infinity,
     (g.endsAt ?? Infinity) - 1,
   );
+  g.cutoff = cutoff;
   const unresolved = subs.some(
     (s) => s.receiptMs <= cutoff && ['PENDING', 'JUDGE_ERROR'].includes(s.verdict),
   );
   if (unresolved) {
-    if (now >= g.resolutionAt + RULES.resolution)
+    if (now >= resolutionDeadline(g)!)
       finish(g, now, null, 'Judge unavailable. No rating change.', 'NO_CONTEST');
     return;
+  }
+  function pointsByPlayer(): [number, number] | undefined {
+    if (g.scoringVersion !== 1) return;
+    const best = (id: string) =>
+      subs.reduce(
+        (points, sub) =>
+          sub.userId === id &&
+          sub.receiptMs <= cutoff &&
+          sub.score?.version === 1 &&
+          !['PENDING', 'JUDGE_ERROR'].includes(sub.verdict)
+            ? Math.max(points, sub.score.points)
+            : points,
+        0,
+      );
+    return [best(g.players[0].id), best(g.players[1].id)];
   }
   if (candidateTime !== undefined) {
     const winners = new Set(
@@ -162,13 +201,41 @@ export function resolve(g: Game, now: number) {
       now,
       winners.size === 1 ? accepted[0].userId : null,
       winners.size === 1 ? 'First accepted solution' : 'Accepted at the same time',
+      'FINISHED',
+      pointsByPlayer(),
+      g.startedAt === undefined ? undefined : Math.max(0, candidateTime - g.startedAt),
     );
   } else if (g.forfeits.length === 2)
     finish(g, now, null, 'Both players disconnected', 'NO_CONTEST');
   else if (g.forfeits.length === 1)
     finish(g, now, g.players.find((p) => p.id !== g.forfeits[0])!.id, 'Opponent forfeited');
-  else if (deadline) finish(g, now, null, 'Time expired. Neither player solved the problem.');
+  else if (deadline && g.scoringVersion === 1) {
+    const scores = pointsByPlayer()!;
+    if (!scores[0] && !scores[1])
+      finish(g, now, null, 'Time expired. Neither player scored points.', 'NO_CONTEST', scores);
+    else if (scores[0] === scores[1])
+      finish(g, now, null, 'Time expired with equal scores.', 'FINISHED', scores);
+    else
+      finish(
+        g,
+        now,
+        g.players[scores[0] > scores[1] ? 0 : 1].id,
+        'Time expired. Higher verified score wins.',
+        'FINISHED',
+        scores,
+      );
+  } else if (deadline) finish(g, now, null, 'Time expired. Neither player solved the problem.');
 }
+
+export function resolutionDeadline(g: Game) {
+  if (g.resolutionAt === undefined) return;
+  const waitedForSlot = g.submissions.some(
+    (s) => s.kind === 'submit' && s.receiptMs <= (g.cutoff ?? Infinity) && s.judgeCapacityDelayed &&
+      (s.verdict === 'PENDING' || s.verdict === 'JUDGE_ERROR'),
+  );
+  return g.resolutionAt + (waitedForSlot ? RULES.queuedResolution : RULES.resolution);
+}
+
 export function advance(g: Game, now: number) {
   if (terminal(g)) return;
   if (g.phase === 'WAITING_READY' && now >= g.createdAt + RULES.readyTimeout)
@@ -178,7 +245,7 @@ export function advance(g: Game, now: number) {
     g.players.forEach((p) => (p.lastSeen = now));
     g.revision++;
   }
-  if (['ACTIVE', 'RESOLVING'].includes(g.phase)) {
+  if (g.phase === 'ACTIVE') {
     const expired = g.players.filter(
       (p) => now >= p.lastSeen + RULES.grace && p.lastSeen + RULES.grace < (g.endsAt ?? Infinity),
     );
@@ -186,6 +253,6 @@ export function advance(g: Game, now: number) {
       g.cutoff ??= Math.min(...expired.map((p) => p.lastSeen + RULES.grace));
       g.forfeits = [...new Set([...g.forfeits, ...expired.map((p) => p.id)])];
     }
-    resolve(g, now);
   }
+  if (g.phase === 'ACTIVE' || g.phase === 'RESOLVING') resolve(g, now);
 }

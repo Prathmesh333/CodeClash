@@ -1,10 +1,11 @@
 import { assert, json, type Env } from './env';
+import { usernamePattern } from '../../../packages/shared/players';
 export function validateProfile(value: unknown) {
   const data = value as { username?: unknown; bio?: unknown; avatar_color?: unknown };
   assert(data && typeof data.username === 'string', 400, 'INVALID_PROFILE', 'Choose a username.');
   const username = data.username.trim();
   assert(
-    /^[A-Za-z][A-Za-z0-9_]{2,19}$/.test(username),
+    usernamePattern.test(username),
     400,
     'INVALID_USERNAME',
     'Use 3–20 letters, numbers, or underscores, starting with a letter.',

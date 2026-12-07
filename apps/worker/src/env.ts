@@ -3,10 +3,15 @@ export interface Env {
   MATCHMAKER: DurableObjectNamespace;
   MATCHES: DurableObjectNamespace;
   JUDGE?: Fetcher;
+  JUDGE_URL?: string;
+  JUDGE_SHARED_SECRET?: string;
   ASSETS?: Fetcher;
   APP_ENV: string;
   APP_ORIGIN: string;
   JUDGE_ENABLED: string;
+  PARTIAL_SCORING?: string;
+  RANKED_INVITE_ONLY?: string;
+  PUBLIC_RANKED_BETA?: string;
   CASUAL_WASM?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
@@ -15,6 +20,7 @@ export interface Env {
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
   TEST_EVIDENCE?: string;
+  TEST_MATCH_DURATION_MS?: string;
   WEB_ANALYTICS_TOKEN?: string;
 }
 export const json = (data: unknown, status = 200) =>

@@ -3,13 +3,13 @@ export const publicSeo: Record<string, { title: string; description: string; ind
   '/': {
     title: 'Python coding duels and DSA practice | CodeClash',
     description:
-      'Compete in live 1v1 Python coding duels or practice DSA at your own pace. Run code in your browser, save progress, and revisit your matches.',
+      'Compete in live 1v1 Python coding duels or practice DSA at your own pace. Get verified results in ranked duels, save your progress, and revisit your matches.',
     index: true,
   },
   '/how-it-works': {
     title: 'How Python coding duels work | CodeClash',
     description:
-      'Learn how CodeClash matches players, runs Python in your browser, and saves solo DSA practice. Explore the rules and limits of our casual beta.',
+      'Learn how CodeClash matches players, judges ranked Python submissions, and saves solo DSA practice.',
     index: true,
   },
   '/contact': {

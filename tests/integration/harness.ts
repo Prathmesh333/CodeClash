@@ -4,6 +4,7 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import type { Snapshot } from '../../packages/protocol';
 
@@ -20,9 +21,22 @@ export type Arena = {
   stop: () => Promise<void>;
 };
 
-const freePort = () => 8800 + Math.floor(Math.random() * 180);
+function freePort(): Promise<number> {
+  return new Promise((resolvePort, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      server.close((error) => {
+        if (error) reject(error);
+        else if (address && typeof address !== 'string') resolvePort(address.port);
+        else reject(new Error('Could not allocate an integration test port'));
+      });
+    });
+  });
+}
 
-export async function startArena(casual = false): Promise<Arena> {
+export async function startArena(casual = false, publicRanked = false): Promise<Arena> {
   await mkdir('work', { recursive: true });
   // The integration config duplicates the base config on purpose; fail loudly rather than testing a
   // topology that no longer matches the local Worker.
@@ -34,8 +48,6 @@ export async function startArena(casual = false): Promise<Arena> {
     }
   }
   const state = await mkdtemp(resolve('work/integration-state-'));
-  const port = freePort();
-  const base = `http://127.0.0.1:${port}`;
   const run = (args: string[]) => {
     const result = spawnSync(process.execPath, args, { stdio: 'pipe', encoding: 'utf8' });
     if (result.status !== 0) throw new Error(`setup failed: ${args.join(' ')}\n${result.stdout}\n${result.stderr}`);
@@ -50,13 +62,16 @@ export async function startArena(casual = false): Promise<Arena> {
   const extraFile = resolve(state, 'extra-users.sql');
   await writeFile(extraFile, extraUsers + '\n');
   run(['node_modules/wrangler/bin/wrangler.js', 'd1', 'execute', 'DB', '--local', '--config', CONFIG, '--persist-to', state, '--file', extraFile]);
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
   const logs: string[] = [];
   const logFile = resolve('work', `integration-worker-${port}.log`);
   const record = (chunk: unknown) => { logs.push(String(chunk)); appendFileSync(logFile, String(chunk)); };
   const worker: ChildProcess = spawn(process.execPath, [
     'node_modules/wrangler/bin/wrangler.js', 'dev', '--config', CONFIG,
-    '--port', String(port), '--ip', '127.0.0.1', '--persist-to', state,
+    '--port', String(port), '--inspector-port', '0', '--ip', '127.0.0.1', '--persist-to', state,
     '--var', `APP_ORIGIN:${base}`, '--var', `CASUAL_WASM:${casual}`, 
+    '--var', `PUBLIC_RANKED_BETA:${publicRanked}`,
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
   worker.stdout?.on('data', record);
   worker.stderr?.on('data', record);

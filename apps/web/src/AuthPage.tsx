@@ -1,5 +1,5 @@
 import AuthOptions from './AuthOptions';
-import BrandReveal from './BrandReveal';
+import BrandReveal, { BrandSpinner } from './BrandReveal';
 import ThemePicker from './ThemePicker';
 import SiteFooter from './SiteFooter';
 
@@ -26,14 +26,14 @@ export default function AuthPage({
       <a className="skip-link" href="#access">
         Skip to sign in
       </a>
-      <header className="auth-header">
-        <div>
+      <main className="auth-layout">
+        <div className="auth-brand">
+          <BrandReveal />
+        </div>
+        <div className="auth-theme">
           <ThemePicker />
         </div>
-      </header>
-      <main className="auth-layout">
         <section className="auth-hero" aria-labelledby="auth-title">
-          <BrandReveal />
           <h1 id="auth-title">
             Put your Python
             <br />
@@ -41,63 +41,6 @@ export default function AuthPage({
           </h1>
           <p className="auth-intro">
             Meet an opponent. Solve the same problem. Keep a record of every round.
-          </p>
-          <MatchPreview />
-          <div className="auth-details">
-            <div>
-              <span className="auth-feature-icon" aria-hidden="true">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                >
-                  <path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18" />
-                </svg>
-              </span>
-              <strong>Run code in your browser</strong>
-              <p>Write Python and check public examples in a focused workspace.</p>
-            </div>
-            <div>
-              <span className="auth-feature-icon" aria-hidden="true">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                >
-                  <circle cx="12" cy="8" r="4" />
-                  <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
-                </svg>
-              </span>
-              <strong>Make your profile yours</strong>
-              <p>Choose a unique username, an avatar color, and your own bio.</p>
-            </div>
-            <div>
-              <span className="auth-feature-icon" aria-hidden="true">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                >
-                  <rect x="5" y="3" width="14" height="18" rx="2" />
-                  <path d="M8 8h8M8 12h8M8 16h5" />
-                </svg>
-              </span>
-              <strong>Keep every result</strong>
-              <p>Revisit completed matches and the problems you played.</p>
-            </div>
-          </div>
-          <p className="auth-alpha">
-            Casual beta. Verified ranked play is coming later.{' '}
-            <a href="/how-it-works">How CodeClash works</a>
           </p>
         </section>
         <section id="access" className="auth-access" aria-labelledby="access-title" tabIndex={-1}>
@@ -116,9 +59,9 @@ export default function AuthPage({
             </a>
           </nav>
           {loading ? (
-            <p className="auth-status" role="status">
-              Checking your session…
-            </p>
+            <div className="auth-status">
+              <BrandSpinner label="Checking your session…" compact />
+            </div>
           ) : error ? (
             <div className="auth-status" role="alert">
               <p>We couldn’t connect. Please try again.</p>
@@ -146,6 +89,66 @@ export default function AuthPage({
             <a href="/privacy">Privacy notice</a> for how we handle your data.
           </p>
         </section>
+        <div className="auth-demo">
+          <MatchPreview />
+        </div>
+        <div className="auth-story">
+          <div className="auth-details">
+            <div>
+              <span className="auth-feature-icon" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                >
+                  <path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18" />
+                </svg>
+              </span>
+              <strong>Get a verified result</strong>
+              <p>Submit Python solutions in ranked duels. The server judge checks them against hidden tests.</p>
+            </div>
+            <div>
+              <span className="auth-feature-icon" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                >
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+                </svg>
+              </span>
+              <strong>Build your player profile</strong>
+              <p>Choose a username and share your rank and activity when you’re ready.</p>
+            </div>
+            <div>
+              <span className="auth-feature-icon" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                >
+                  <rect x="5" y="3" width="14" height="18" rx="2" />
+                  <path d="M8 8h8M8 12h8M8 16h5" />
+                </svg>
+              </span>
+              <strong>Review your matches</strong>
+              <p>Revisit completed matches and the problems you played.</p>
+            </div>
+          </div>
+          <p className="auth-alpha">
+            <a href="/how-it-works">How CodeClash works</a>
+          </p>
+        </div>
       </main>
       <SiteFooter />
     </div>

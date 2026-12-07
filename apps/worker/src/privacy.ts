@@ -65,7 +65,7 @@ export async function exportData(env: Env, user: User, offset: number) {
       ),
     ]);
   const profile = await env.DB.prepare(
-    'SELECT id,auth_subject,username,bio,avatar_color,rating,wins,losses,draws,games_played,created_at FROM users WHERE id=?',
+    'SELECT id,auth_subject,username,bio,avatar_color,rating,wins,losses,draws,games_played,created_at,public_profile FROM users WHERE id=?',
   )
     .bind(user.id)
     .first();

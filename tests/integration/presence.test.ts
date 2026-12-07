@@ -5,7 +5,7 @@ import { startArena, type Arena, type Session } from './harness.ts';
 let arena: Arena;
 before(
   async () => {
-    arena = await startArena(true);
+    arena = await startArena(true, true);
   },
   { timeout: 180000 },
 );
@@ -17,7 +17,7 @@ it('presence deduplicates tabs, broadcasts queue changes, answers heartbeats and
   const a = await arena.signIn('player-25'),
     b = await arena.signIn('player-26');
   const sockets: WebSocket[] = [];
-  const snapshots = new Map<WebSocket, { online: number; looking: number }>();
+  const snapshots = new Map<WebSocket, { online: number; looking: number; queued: { ranked: number; casual: number } }>();
   const open = async (session: Session) => {
     const ws = new WebSocket(arena.base.replace('http', 'ws') + '/api/presence', {
       headers: { Cookie: session.cookie, Origin: arena.base },
@@ -55,9 +55,14 @@ it('presence deduplicates tabs, broadcasts queue changes, answers heartbeats and
       });
       first.send('ping');
     });
-    await arena.call(a, '/matchmaking/join', {});
-    await wait(() => snapshots.get(first)?.looking === 1);
+    assert.equal((await arena.call(a, '/matchmaking/join', { mode: 'casual' })).status, 200);
+    assert.equal((await arena.call(b, '/matchmaking/join', { mode: 'ranked' })).status, 200);
+    await wait(() => snapshots.get(first)?.looking === 2);
+    assert.deepEqual(snapshots.get(first)?.queued, { ranked: 1, casual: 1 });
     await arena.call(a, '/matchmaking/leave', {});
+    await wait(() => snapshots.get(first)?.queued.casual === 0);
+    assert.equal(snapshots.get(first)?.queued.ranked, 1);
+    await arena.call(b, '/matchmaking/leave', {});
     await wait(() => snapshots.get(first)?.looking === 0);
     tab.close();
     second.close();

@@ -1,12 +1,29 @@
 import { test, expect } from '@playwright/test';
-test('signed-in arena is a responsive player dashboard', async ({ page }) => {
+test('signed-in arena keeps live activity in the header and focuses on matchmaking', async ({ page }) => {
   await page.goto('/login');
   await page.getByRole('button', { name: 'Allow saved preferences', exact: true }).click();
   await page.getByRole('button', { name: /AdaByte/ }).click();
   await expect(page.locator('.dashboard-heading h1')).toBeVisible();
   await expect(page.locator('.cc-home')).toHaveCount(0);
+  const activity = page.getByRole('banner').getByRole('group', { name: 'Live matchmaking activity' });
+  await expect(activity).toContainText('Clashers online 1', { timeout: 15000 });
+  await expect(activity).toContainText('Ranked queue 0');
+  await expect(activity).toContainText('Casual queue 0');
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Player profile' })).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Recent matches' })).toHaveCount(0);
   await page.screenshot({ path: 'artifacts/dashboard-desktop.png', fullPage: true });
-  await page.setViewportSize({ width: 390, height: 844 });
+  for (const width of [1440, 1024, 768, 375, 320]) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect(activity).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Your profile' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(
+      await page.getByRole('navigation', { name: 'Main navigation' }).evaluate(
+        (nav) => nav.scrollWidth <= nav.clientWidth,
+      ),
+    ).toBe(true);
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.getByRole('button', { name: 'Find a match', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'artifacts/dashboard-mobile.png', fullPage: true });

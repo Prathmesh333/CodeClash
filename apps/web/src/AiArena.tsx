@@ -9,6 +9,7 @@ import { api } from './api';
 import { executableSource, FUNCTION_STARTER } from './python/execution';
 import { usePythonRun, PythonResults } from './python/usePythonRun';
 import SiteFooter from './SiteFooter';
+import { BrandLink, BrandSpinner } from './BrandReveal';
 import './ai-arena.css';
 const Editor = lazy(() => import('./CodeEditor'));
 const nav = [
@@ -43,10 +44,10 @@ export default function AiArena({ path }: { path: string }) {
   return (
     <div className="ai-arena">
       <header className="ai-header">
-        <a href="/app" className="ai-brand">
-          CODE<span>CLASH</span>
-          <small>AI ARENA</small>
-        </a>
+        <div className="ai-brand">
+          <BrandLink href="/app" />
+          <span className="ai-brand-section">AI Arena</span>
+        </div>
         <a href="/app">Human arena</a>
       </header>
       <div className="ai-shell">
@@ -304,7 +305,7 @@ function ArenaRuns() {
         in this browser tab’s session, with no submitted source saved.
       </p>
       {auth === 'loading' ? (
-        <p role="status">Checking your account…</p>
+        <BrandSpinner label="Checking your account…" />
       ) : auth === 'no' ? (
         <section className="ai-panel">
           <h2>Sign in to start a run</h2>
@@ -403,7 +404,7 @@ function ArenaRuns() {
                 <pre key={i}>{'Input: ' + e.input + 'Output: ' + e.output}</pre>
               ))}
               <div className="ai-editor">
-                <Suspense fallback={<p>Loading editor…</p>}>
+                <Suspense fallback={<BrandSpinner label="Loading Python editor…" />}>
                   <Editor
                     value={sources[problem.id] ?? FUNCTION_STARTER}
                     onChange={(value) => setSources((s) => ({ ...s, [problem.id]: value }))}

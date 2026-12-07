@@ -1,20 +1,12 @@
 import { it, expect } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { exportData, requestPrivacy } from '../../apps/worker/src/privacy';
 import type { Env } from '../../apps/worker/src/env';
 import type { User } from '../../packages/shared/game';
 it('privacy export excludes other accounts and session secrets, pages records, and deduplicates requests', async () => {
   const db = new DatabaseSync(':memory:');
-  for (const file of [
-    '0001_initial.sql',
-    '0002_submissions.sql',
-    '0003_email_login.sql',
-    '0004_profiles.sql',
-    '0005_privacy_requests.sql',
-    '0006_practice.sql',
-    '0007_practice_workspace.sql',
-  ])
+  for (const file of readdirSync('database/migrations').filter((name) => name.endsWith('.sql')).sort())
     db.exec(readFileSync('database/migrations/' + file, 'utf8'));
   db.exec(
     "INSERT INTO users(id,auth_subject,username,created_at) VALUES('a','a','Alice',0),('b','b','Bob',0);INSERT INTO sessions VALUES('secret-a','a',123),('secret-b','b',123)",
@@ -50,9 +42,10 @@ it('privacy export excludes other accounts and session secrets, pages records, a
     await requestPrivacy(env, a, { kind: 'erasure', message: 'Repeat' })
   ).json()) as { request: { id: string } };
   expect(r.request.id).toBe(repeat.request.id);
-  type Export = { collections: { requests: unknown[] }; nextOffset: number | null };
+  type Export = { collections: { requests: unknown[] }; nextOffset: number | null; profile: { public_profile: number } };
   const other = (await (await exportData(env, b, 0)).json()) as Export;
   expect(other.collections.requests).toHaveLength(0);
+  expect(other.profile.public_profile).toBe(0);
   const insert = db.prepare(
     "INSERT INTO privacy_requests(id,user_id,kind,message,status,created_at) VALUES (?,'a','other','handled','resolved',?)",
   );

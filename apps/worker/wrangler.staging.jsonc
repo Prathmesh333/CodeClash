@@ -5,9 +5,12 @@
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
-    "APP_ENV": "staging",
+    "APP_ENV": "production",
     "APP_ORIGIN": "https://code-clash.com",
-    "JUDGE_ENABLED": "false",
+    "JUDGE_ENABLED": "true",
+    "JUDGE_URL": "https://codeclash-judge-pilot.vercel.app/api/execute",
+    "PARTIAL_SCORING": "true",
+    "PUBLIC_RANKED_BETA": "true",
     "TEST_EVIDENCE": "false",
     "CASUAL_WASM": "true",
     "WEB_ANALYTICS_TOKEN": "42b3e2b53e5343faa2fded01e17a7450"

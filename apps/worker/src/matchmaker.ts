@@ -2,13 +2,15 @@ import { updateProfile, validateProfile } from './profile';
 import { DurableObject } from 'cloudflare:workers';
 import { compatible, terminal, type User, type Game } from '../../../packages/shared/game';
 import { ApiError, assert, json, type Env } from './env';
+import { judgeConfigured } from './judge';
+
 type Ticket = {
   user: User;
   joinedAt: number;
   heartbeat: number;
   matchId?: string;
   problemId?: string;
-  mode?: string;
+  mode?: Game['mode'];
 };
 export class MatchmakerDO extends DurableObject<Env> {
   private statusWindows = new Map<string, { start: number; count: number }>();
@@ -31,10 +33,15 @@ export class MatchmakerDO extends DurableObject<Env> {
       ids.add(a.id);
     }
     const tickets = (await this.ctx.storage.get<Record<string, Ticket>>('tickets')) ?? {};
-    const looking = Object.values(tickets).filter(
-      (t) => !t.matchId && now - t.heartbeat <= 30000 && now - t.joinedAt < 120000,
-    ).length;
-    const message = JSON.stringify({ online: ids.size, looking });
+    const queued = { ranked: 0, casual: 0 };
+    for (const ticket of Object.values(tickets)) {
+      if (this.isWaiting(ticket, now)) queued[this.ticketMode(ticket)]++;
+    }
+    const message = JSON.stringify({
+      online: ids.size,
+      looking: queued.ranked + queued.casual,
+      queued,
+    });
     for (const ws of sockets) {
       try {
         const a = ws.deserializeAttachment();
@@ -46,6 +53,14 @@ export class MatchmakerDO extends DurableObject<Env> {
         ws.close(1011, 'Connection unavailable');
       }
     }
+  }
+  private isWaiting(ticket: Ticket, now: number) {
+    return !ticket.matchId && now - ticket.heartbeat <= 30000 && now - ticket.joinedAt < 120000;
+  }
+  private ticketMode(ticket: Ticket) {
+    return ticket.mode === 'ranked' || ticket.mode === 'casual'
+      ? ticket.mode
+      : this.env.CASUAL_WASM === 'true' ? 'casual' : 'ranked';
   }
   async webSocketMessage(ws: WebSocket) {
     ws.close(1008, 'Unsupported message');
@@ -97,12 +112,14 @@ export class MatchmakerDO extends DurableObject<Env> {
     });
   }
   private async queue(req: Request) {
-    const { action, user, players, sourceMatchId, profile } = (await req.json()) as {
+    const { action, user, players, sourceMatchId, profile, mode, sourceMode } = (await req.json()) as {
       action: string;
       profile?: unknown;
       user: User;
       players?: [User, User];
       sourceMatchId?: string;
+      mode?: 'ranked' | 'casual';
+      sourceMode?: Game['mode'];
     };
     if (action === 'status') {
       const now = Date.now();
@@ -161,6 +178,17 @@ export class MatchmakerDO extends DurableObject<Env> {
         } else if (t) return json({ code: 'BUSY', message: 'A player is already queued.' }, 409);
       }
       const id = crypto.randomUUID();
+      const rematchMode = sourceMode === 'casual' ? 'casual' : 'unrated';
+      if (rematchMode === 'unrated' && this.env.APP_ENV !== 'local')
+        assert(judgeConfigured(this.env), 503, 'JUDGE_UNAVAILABLE', 'The server judge is temporarily unavailable.');
+      // Public beta rematches stay in the bounded ranked queue. Casual rematches
+      // and pre-existing ranked-only deployments keep their existing behavior.
+      assert(
+        this.env.CASUAL_WASM !== 'true' || rematchMode === 'casual',
+        409,
+        'REMATCH_CLOSED',
+        'Join matchmaking for another ranked duel.',
+      );
       const problem = await this.pickProblem(
         players[0].id,
         players[1].id,
@@ -178,7 +206,7 @@ export class MatchmakerDO extends DurableObject<Env> {
           heartbeat: Date.now(),
           matchId: id,
           problemId: problem,
-          mode: this.env.CASUAL_WASM === 'true' ? 'casual' : 'unrated',
+          mode: rematchMode,
         };
       assert(
         Object.keys(tickets).length <= 200 &&
@@ -193,7 +221,7 @@ export class MatchmakerDO extends DurableObject<Env> {
         id,
         players,
         problem,
-        this.env.CASUAL_WASM === 'true' ? 'casual' : 'unrated',
+        rematchMode,
       );
       return json({ matchId: id });
     }
@@ -210,9 +238,17 @@ export class MatchmakerDO extends DurableObject<Env> {
     }
     const now = Date.now();
     for (const [id, t] of Object.entries(tickets))
-      if (!t.matchId && (now - t.heartbeat > 30000 || now - t.joinedAt >= 120000))
+      if (!t.matchId && !this.isWaiting(t, now))
         delete tickets[id];
     if (action === 'leave') delete tickets[user.id];
+    const defaultMode = this.env.CASUAL_WASM === 'true' ? 'casual' : 'ranked';
+    const ticketMode = (ticket: Ticket) => this.ticketMode(ticket);
+    if (action === 'join' && mode === 'ranked' && this.env.PARTIAL_SCORING === 'true' && !tickets[user.id]) {
+      const eligible = await this.pickProblem(user.id, user.id, user.rating, true);
+      assert(eligible, 409, 'NO_PROBLEM', 'You have seen every problem in the ranked beta. Casual duels and practice are available.');
+    }
+    if (action === 'join' && !previous?.matchId && tickets[user.id] && mode)
+      assert(ticketMode(tickets[user.id]) === mode, 409, 'ALREADY_QUEUED', 'Cancel your current search before changing modes.');
     if (action === 'join' && !tickets[user.id]) {
       assert(
         Object.keys(tickets).length < 200,
@@ -228,7 +264,7 @@ export class MatchmakerDO extends DurableObject<Env> {
         'QUEUE_FULL',
         'The arena is busy. Try again shortly.',
       );
-      tickets[user.id] = { user, joinedAt: now, heartbeat: now };
+      tickets[user.id] = { user, joinedAt: now, heartbeat: now, mode: mode ?? defaultMode };
       assert(
         new TextEncoder().encode(JSON.stringify(tickets)).length < 96000,
         503,
@@ -245,10 +281,16 @@ export class MatchmakerDO extends DurableObject<Env> {
     for (let i = 0; i < waiting.length; i++) {
       const a = waiting[i];
       if (a.matchId) continue;
+      const matchMode = ticketMode(a);
+      if (matchMode === 'ranked' && this.env.CASUAL_WASM === 'true' &&
+          (this.env.PUBLIC_RANKED_BETA !== 'true' ||
+            (this.env.APP_ENV !== 'local' && !judgeConfigured(this.env))))
+        continue;
       for (let j = i + 1; j < waiting.length; j++) {
         const b = waiting[j];
         if (
           b.matchId ||
+          ticketMode(b) !== matchMode ||
           !compatible(
             { rating: a.user.rating, joinedAt: a.joinedAt },
             { rating: b.user.rating, joinedAt: b.joinedAt },
@@ -266,6 +308,7 @@ export class MatchmakerDO extends DurableObject<Env> {
           a.user.id,
           b.user.id,
           (a.user.rating + b.user.rating) / 2,
+          matchMode === 'ranked',
         );
         if (!problem) continue;
         const id = crypto.randomUUID();
@@ -273,7 +316,7 @@ export class MatchmakerDO extends DurableObject<Env> {
         b.matchId = id;
         a.problemId = problem;
         b.problemId = problem;
-        a.mode = b.mode = this.env.CASUAL_WASM === 'true' ? 'casual' : 'ranked';
+        a.mode = b.mode = matchMode;
         await this.ctx.storage.put('tickets', tickets);
         await this.create(id, [a.user, b.user], problem, a.mode);
         break;
@@ -288,17 +331,18 @@ export class MatchmakerDO extends DurableObject<Env> {
         : ticket
           ? {
               state: 'QUEUED',
+              mode: ticketMode(ticket),
               joinedAt: ticket.joinedAt,
-              waiting: Object.values(tickets).filter((t) => !t.matchId).length,
+              waiting: Object.values(tickets).filter((t) => !t.matchId && ticketMode(t) === ticketMode(ticket)).length,
             }
           : { state: 'IDLE' },
     );
   }
-  async pickProblem(a: string, b: string, rating: number) {
+  async pickProblem(a: string, b: string, rating: number, ranked = false) {
     const p = await this.env.DB.prepare(
-      "SELECT id FROM problems WHERE status='active' AND COALESCE(json_extract(public_json, '$.matchEligible'),1)=1 AND id NOT IN (SELECT problem_id FROM exposure WHERE user_id IN (?,?)) ORDER BY CASE WHEN json_extract(public_json, '$.difficulty')=? THEN 0 ELSE 1 END, RANDOM() LIMIT 1",
+      "SELECT id FROM problems WHERE status='active' AND COALESCE(json_extract(public_json, '$.matchEligible'),1)=1 AND (?=0 OR EXISTS (SELECT 1 FROM ranked_suites WHERE problem_id=problems.id AND problem_version=problems.version AND scoring_version=1)) AND id NOT IN (SELECT problem_id FROM exposure WHERE user_id IN (?,?)) ORDER BY CASE WHEN json_extract(public_json, '$.difficulty')=? THEN 0 ELSE 1 END, RANDOM() LIMIT 1",
     )
-      .bind(a, b, rating < 1400 ? 'Easy' : 'Medium')
+      .bind(ranked && this.env.PARTIAL_SCORING === 'true' ? 1 : 0, a, b, rating < 1400 ? 'Easy' : 'Medium')
       .first<{ id: string }>();
     return p?.id;
   }
