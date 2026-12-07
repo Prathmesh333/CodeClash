@@ -42,6 +42,54 @@ export default function AuthPage({
           <p className="auth-intro">
             Meet an opponent. Solve the same problem. Keep a record of every round.
           </p>
+        </section>
+        <section id="access" className="auth-access" aria-labelledby="access-title" tabIndex={-1}>
+          <h2 id="access-title">{registering ? 'Make it your arena.' : 'Welcome to CodeClash.'}</h2>
+          <p>
+            {registering
+              ? 'Create your account, choose a unique username, and find your first opponent.'
+              : 'Sign in to play, save your matches, and build your player profile.'}
+          </p>
+          <nav className="auth-switch" aria-label="Account access">
+            <a href="/login" aria-current={!registering ? 'page' : undefined}>
+              Sign in
+            </a>
+            <a href="/register" aria-current={registering ? 'page' : undefined}>
+              Create account
+            </a>
+          </nav>
+          {loading ? (
+            <div className="auth-status">
+              <BrandSpinner label="Checking your session…" compact />
+            </div>
+          ) : error ? (
+            <div className="auth-status" role="alert">
+              <p>We couldn’t connect. Please try again.</p>
+              <button className="button secondary" onClick={() => location.reload()}>
+                Try again
+              </button>
+            </div>
+          ) : (
+            <AuthOptions
+              local={health?.local === true}
+              githubReady={health?.github === true}
+              googleReady={health?.google === true}
+              emailReady={health?.email === true}
+              busy={busy}
+              choose={choose}
+            />
+          )}
+          <p className="auth-account-note">
+            {registering
+              ? 'Your first sign-in creates an account. Already played? Use the same provider to keep your existing progress.'
+              : 'New here? Your first sign-in creates your account. No password to remember.'}
+          </p>
+          <p className="auth-legal">
+            By continuing, you agree to our <a href="/terms">Terms</a>. See our{' '}
+            <a href="/privacy">Privacy notice</a> for how we handle your data.
+          </p>
+        </section>
+        <div className="auth-story">
           <MatchPreview />
           <div className="auth-details">
             <div>
@@ -99,53 +147,7 @@ export default function AuthPage({
             Live Python duels and solo practice.{' '}
             <a href="/how-it-works">How CodeClash works</a>
           </p>
-        </section>
-        <section id="access" className="auth-access" aria-labelledby="access-title" tabIndex={-1}>
-          <h2 id="access-title">{registering ? 'Make it your arena.' : 'Welcome to CodeClash.'}</h2>
-          <p>
-            {registering
-              ? 'Create your account, choose a unique username, and find your first opponent.'
-              : 'Sign in to play, save your matches, and build your player profile.'}
-          </p>
-          <nav className="auth-switch" aria-label="Account access">
-            <a href="/login" aria-current={!registering ? 'page' : undefined}>
-              Sign in
-            </a>
-            <a href="/register" aria-current={registering ? 'page' : undefined}>
-              Create account
-            </a>
-          </nav>
-          {loading ? (
-            <div className="auth-status">
-              <BrandSpinner label="Checking your session…" compact />
-            </div>
-          ) : error ? (
-            <div className="auth-status" role="alert">
-              <p>We couldn’t connect. Please try again.</p>
-              <button className="button secondary" onClick={() => location.reload()}>
-                Try again
-              </button>
-            </div>
-          ) : (
-            <AuthOptions
-              local={health?.local === true}
-              githubReady={health?.github === true}
-              googleReady={health?.google === true}
-              emailReady={health?.email === true}
-              busy={busy}
-              choose={choose}
-            />
-          )}
-          <p className="auth-account-note">
-            {registering
-              ? 'Your first sign-in creates an account. Already played? Use the same provider to keep your existing progress.'
-              : 'New here? Your first sign-in creates your account. No password to remember.'}
-          </p>
-          <p className="auth-legal">
-            By continuing, you agree to our <a href="/terms">Terms</a>. See our{' '}
-            <a href="/privacy">Privacy notice</a> for how we handle your data.
-          </p>
-        </section>
+        </div>
       </main>
       <SiteFooter />
     </div>

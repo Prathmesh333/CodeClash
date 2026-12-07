@@ -37,8 +37,10 @@ test('the owner can publish, share and withdraw a player profile with saved acti
     await page.goto('/app');
     const preferences = page.getByRole('button', { name: 'Essential only', exact: true });
     if (await preferences.isVisible()) await preferences.click();
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('button', { name: 'View profile', exact: true }).click();
+    const profileLink = page.getByRole('banner').getByRole('link', { name: 'Your profile' });
+    await profileLink.press('Enter');
+    await expect(page).toHaveURL(/view=profile$/);
+    await expect(profileLink).toHaveAttribute('aria-current', 'page');
     await expectLoaded(page.getByText('Private profile', { exact: true })).toBeVisible();
     await expect(page.getByText('1 total', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Publish profile' }).click();

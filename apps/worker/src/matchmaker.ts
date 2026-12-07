@@ -33,10 +33,15 @@ export class MatchmakerDO extends DurableObject<Env> {
       ids.add(a.id);
     }
     const tickets = (await this.ctx.storage.get<Record<string, Ticket>>('tickets')) ?? {};
-    const looking = Object.values(tickets).filter(
-      (t) => !t.matchId && now - t.heartbeat <= 30000 && now - t.joinedAt < 120000,
-    ).length;
-    const message = JSON.stringify({ online: ids.size, looking });
+    const queued = { ranked: 0, casual: 0 };
+    for (const ticket of Object.values(tickets)) {
+      if (this.isWaiting(ticket, now)) queued[this.ticketMode(ticket)]++;
+    }
+    const message = JSON.stringify({
+      online: ids.size,
+      looking: queued.ranked + queued.casual,
+      queued,
+    });
     for (const ws of sockets) {
       try {
         const a = ws.deserializeAttachment();
@@ -48,6 +53,14 @@ export class MatchmakerDO extends DurableObject<Env> {
         ws.close(1011, 'Connection unavailable');
       }
     }
+  }
+  private isWaiting(ticket: Ticket, now: number) {
+    return !ticket.matchId && now - ticket.heartbeat <= 30000 && now - ticket.joinedAt < 120000;
+  }
+  private ticketMode(ticket: Ticket) {
+    return ticket.mode === 'ranked' || ticket.mode === 'casual'
+      ? ticket.mode
+      : this.env.CASUAL_WASM === 'true' ? 'casual' : 'ranked';
   }
   async webSocketMessage(ws: WebSocket) {
     ws.close(1008, 'Unsupported message');
@@ -225,11 +238,11 @@ export class MatchmakerDO extends DurableObject<Env> {
     }
     const now = Date.now();
     for (const [id, t] of Object.entries(tickets))
-      if (!t.matchId && (now - t.heartbeat > 30000 || now - t.joinedAt >= 120000))
+      if (!t.matchId && !this.isWaiting(t, now))
         delete tickets[id];
     if (action === 'leave') delete tickets[user.id];
     const defaultMode = this.env.CASUAL_WASM === 'true' ? 'casual' : 'ranked';
-    const ticketMode = (ticket: Ticket) => ticket.mode ?? defaultMode;
+    const ticketMode = (ticket: Ticket) => this.ticketMode(ticket);
     if (action === 'join' && mode === 'ranked' && this.env.PARTIAL_SCORING === 'true' && !tickets[user.id]) {
       const eligible = await this.pickProblem(user.id, user.id, user.rating, true);
       assert(eligible, 409, 'NO_PROBLEM', 'You have seen every problem in the ranked beta. Casual duels and practice are available.');

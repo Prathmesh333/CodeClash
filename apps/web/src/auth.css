@@ -34,14 +34,18 @@
   color: var(--cc-blue);
 }
 .auth-layout {
-  max-width: 1480px;
-  margin: 26px auto 60px;
-  padding: 0 56px;
+  max-width: 1240px;
+  margin: 8px auto 48px;
+  padding: 0 40px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 350px;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 360px);
+  grid-template-areas: "intro access" "story access";
   align-items: start;
-  gap: 48px;
+  gap: 20px 48px;
 }
+.auth-hero { grid-area: intro; }
+.auth-story { grid-area: story; min-width: 0; }
+.auth-story .auth-match { margin-top: 0; }
 .auth-eyebrow {
   font-family: var(--mono);
   font-size: 11px;
@@ -50,7 +54,7 @@
 }
 .auth-hero h1 {
   margin-top: 25px;
-  font-size: clamp(46px, 5.2vw, 76px);
+  font-size: clamp(40px, 4.7vw, 62px);
   line-height: 1.06;
   letter-spacing: -3px;
   font-weight: 700;
@@ -318,6 +322,7 @@
   .auth-layout {
     grid-template-columns: 1fr;
     max-width: 740px;
+    grid-template-areas: "intro" "access" "story";
   }
   .auth-access {
     margin-top: 0;
@@ -404,8 +409,9 @@
   margin-top: 16px;
 }
 .auth-access {
-  padding: 28px;
-  margin-top: 34px;
+  grid-area: access;
+  padding: 24px;
+  margin-top: 0;
   background: var(--cc-surface);
   border: 1px solid var(--cc-border);
   border-radius: 18px;
@@ -421,7 +427,7 @@
   font-size: 32px;
   line-height: 1.15;
   letter-spacing: -1.1px;
-  margin: 22px 0 14px;
+  margin: 0 0 12px;
   font-weight: 600;
   white-space: pre-line;
 }
@@ -434,7 +440,7 @@
   display: flex;
   border-bottom: 1px solid var(--cc-border);
   gap: 24px;
-  margin: 26px 0;
+  margin: 18px 0;
 }
 .auth-switch a {
   padding: 10px 0;
@@ -521,18 +527,18 @@
   }
   .auth-layout {
     grid-template-columns: 1fr;
-    margin: 20px auto 40px;
+    margin: 4px auto 32px;
     padding: 0 22px;
-    gap: 32px;
+    gap: 20px;
   }
   .auth-hero h1 {
-    font-size: clamp(40px, 9vw, 60px);
+    font-size: clamp(32px, 8vw, 48px);
     letter-spacing: -2px;
     margin-top: 18px;
   }
   .auth-intro {
     font-size: 17px;
-    margin-top: 21px;
+    margin-top: 14px;
   }
 
   .auth-details {
@@ -560,4 +566,12 @@
     display: flex;
     align-items: center;
   }
+}
+
+.auth-page .brand-reveal { margin-bottom: 6px; }
+.auth-page .brand-reveal-stage { height: clamp(54px, 7vw, 84px); }
+@media (max-width: 760px) {
+  .auth-header { padding-block: 10px; }
+  .auth-hero h1 { margin-top: 10px; }
+  .auth-access { padding: 20px; }
 }

@@ -46,9 +46,7 @@
   .auth-access,
   .auth-match,
   .legal-page,
-  .dashboard-match,
-  .dashboard-profile,
-  .dashboard-history {
+  .dashboard-match {
     animation: surface-arrive 360ms var(--motion-enter) backwards;
   }
   .auth-intro {
@@ -66,11 +64,8 @@
   .auth-match {
     animation-delay: 150ms;
   }
-  .dashboard-profile {
+  .dashboard-match + .dashboard-match {
     animation-delay: 40ms;
-  }
-  .dashboard-history {
-    animation-delay: 80ms;
   }
   .ready-screen,
   .result-banner,

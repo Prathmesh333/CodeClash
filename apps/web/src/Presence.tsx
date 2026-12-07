@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
+
+type Counts = { online: number; queued: { ranked: number; casual: number } | null };
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 export default function Presence({ userId }: { userId: string }) {
-  const [counts, setCounts] = useState<{ online: number; looking: number } | null>(null);
+  const [counts, setCounts] = useState<Counts | null>(null);
   useEffect(() => {
     let stopped = false,
       socket: WebSocket | undefined;
@@ -29,25 +36,25 @@ export default function Presence({ userId }: { userId: string }) {
         }
         try {
           const value = JSON.parse(event.data);
-          if (
-            Number.isSafeInteger(value.online) &&
-            value.online >= 0 &&
-            Number.isSafeInteger(value.looking) &&
-            value.looking >= 0
-          )
-            setCounts(value);
+          if (isCount(value?.online)) {
+            const queued = value.queued;
+            setCounts({
+              online: value.online,
+              queued: isCount(queued?.ranked) && isCount(queued?.casual) ? queued : null,
+            });
+          }
         } catch {
           /* Ignore malformed counts. */
         }
       };
       socket.onclose = () => {
         clearInterval(heartbeat);
+        if (stopped) return;
         setCounts(null);
-        if (!stopped)
-          retry = setTimeout(
-            connect,
-            Math.min(30000, 1000 * 2 ** attempts++) + Math.random() * 1000,
-          );
+        retry = setTimeout(
+          connect,
+          Math.min(30000, 1000 * 2 ** attempts++) + Math.random() * 1000,
+        );
       };
       socket.onerror = () => socket?.close();
     };
@@ -60,15 +67,15 @@ export default function Presence({ userId }: { userId: string }) {
     };
   }, [userId]);
   return (
-    <p className="arena-presence" role="status">
-      {counts ? (
-        <>
-          <strong>{counts.online}</strong> Clashers online · <strong>{counts.looking}</strong>{' '}
-          looking for a match
-        </>
-      ) : (
-        'Connecting to the arena…'
-      )}
-    </p>
+    <div
+      className="arena-presence"
+      role="group"
+      aria-label="Live matchmaking activity"
+      aria-busy={!counts}
+    >
+      <span>Clashers online <strong>{counts?.online ?? '—'}</strong></span>
+      <span>Ranked queue <strong>{counts?.queued?.ranked ?? '—'}</strong></span>
+      <span>Casual queue <strong>{counts?.queued?.casual ?? '—'}</strong></span>
+    </div>
   );
 }

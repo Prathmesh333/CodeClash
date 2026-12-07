@@ -6,14 +6,12 @@ import './settings.css';
 export default function Settings({
   user,
   busy,
-  viewProfile,
   editProfile,
   signOut,
   onClose,
 }: {
   user: User;
   busy: boolean;
-  viewProfile: () => void;
   editProfile: () => void;
   signOut: () => void;
   onClose: () => void;
@@ -62,10 +60,7 @@ export default function Settings({
             </p>
             {user.bio && <p>{user.bio}</p>}
           </div>
-          <div className="settings-profile-actions">
-            <button className="button secondary" onClick={viewProfile}>View profile</button>
-            <button className="button secondary" onClick={editProfile}>Edit profile</button>
-          </div>
+          <button className="button secondary" onClick={editProfile}>Edit profile</button>
         </section>
         <section className="settings-section" aria-labelledby="settings-appearance">
           <div>

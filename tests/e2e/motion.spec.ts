@@ -11,7 +11,7 @@ test('motion reaches sign-in, navigation and dialogs without delaying controls',
   await page.getByRole('button', { name: /AdaByte/ }).click();
   await expect(page.locator('.dashboard-heading h1')).toBeVisible();
   expect(
-    await page.locator('.dashboard-history').evaluate((el) => getComputedStyle(el).animationName),
+    await page.locator('.dashboard-match').first().evaluate((el) => getComputedStyle(el).animationName),
   ).toBe('surface-arrive');
   await page.getByRole('button', { name: 'Leaderboard', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Leaderboard', exact: true })).toBeVisible();

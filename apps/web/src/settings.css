@@ -58,8 +58,3 @@
 .settings-close {
   float: right;
 }
-.settings-profile-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}

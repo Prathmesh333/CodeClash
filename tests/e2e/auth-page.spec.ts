@@ -91,7 +91,8 @@ test('opening page is responsive, uses reduced motion and submits provider reque
   ).toBe('none');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.getByRole('link', { name: /Continue with Google/ })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByRole('link', { name: /Continue with Google/ })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: 'artifacts/auth-mobile.png', fullPage: true });
   await page.getByRole('link', { name: 'Skip to sign in' }).focus();
   await page.keyboard.press('Enter');

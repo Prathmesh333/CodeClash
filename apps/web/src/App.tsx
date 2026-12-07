@@ -273,7 +273,7 @@ export default function App() {
           if (!signal.aborted) setLeaderboardError('Couldn’t load the leaderboard.');
         });
     }
-    if (page === 'history' || (page === 'arena' && !matchId)) {
+    if (page === 'history') {
       setHistoryError('');
       api<{ matches: History[] }>('/matches', undefined, undefined, signal)
         .then(({ matches }) => {
@@ -365,7 +365,24 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <Presence key={user.id} userId={user.id} />
         <div className="topbar-right">
+          <a
+            className="button secondary navbar-profile"
+            href="/app?view=profile"
+            aria-label="Your profile"
+            aria-current={page === 'profile' ? 'page' : undefined}
+            title="Your profile"
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              setPage('profile');
+            }}
+          >
+            <span className={`avatar avatar-${user.avatar_color ?? 'blue'}`} aria-hidden="true">
+              {(user.profile_complete === 0 ? 'You' : user.username).slice(0, 2).toUpperCase()}
+            </span>
+          </a>
           <button
             className="button secondary"
             aria-haspopup="dialog"
@@ -376,14 +393,9 @@ export default function App() {
           </button>
         </div>
       </header>
-      <Presence userId={user.id} />
       {settingsOpen && (
         <Settings
           onClose={() => setSettingsOpen(false)}
-          viewProfile={() => {
-            setSettingsOpen(false);
-            setPage('profile');
-          }}
           user={user}
           busy={busy}
           editProfile={() => setProfileOpen(true)}
@@ -457,18 +469,14 @@ export default function App() {
               <>
                 <Dashboard
                   user={user}
-                  matches={history}
-                  matchesError={historyError}
                   casual={health?.casual ?? false}
                   ranked={health?.ranked ?? false}
                   unavailable={
                     !!health && !health.local && !health.casual && health.judge !== 'configured'
                   }
                   busy={busy}
-                  queued={queue.state === 'QUEUED'}
+                  queuedMode={queue.state === 'QUEUED' ? queue.mode ?? (health?.casual ? 'casual' : 'ranked') : undefined}
                   join={join}
-                  navigate={setPage}
-                  editProfile={() => setProfileOpen(true)}
                 />
                 {queue.state === 'QUEUED' && (
                   <QueueCard
@@ -658,8 +666,8 @@ function QueueCard({ queue, cancel }: { queue: Queue; cancel: () => void }) {
       <div>
         <strong>Looking for {queue.mode === 'ranked' ? 'a ranked' : 'your next'} opponent</strong>
         <p>
-          Matching near your rating · {Math.floor((now - (queue.joinedAt ?? now)) / 1000)}s ·{' '}
-          {queue.waiting ?? 1} in queue
+          {queue.mode === 'ranked' ? 'Matching near your rating' : 'Searching for a player'} ·{' '}
+          {Math.max(0, Math.floor((now - (queue.joinedAt ?? now)) / 1000))}s
         </p>
       </div>
       <button className="button secondary" onClick={cancel}>
