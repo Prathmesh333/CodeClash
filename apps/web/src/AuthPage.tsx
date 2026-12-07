@@ -91,8 +91,10 @@ export default function AuthPage({
             <a href="/privacy">Privacy notice</a> for how we handle your data.
           </p>
         </section>
-        <div className="auth-story">
+        <div className="auth-demo">
           <MatchPreview />
+        </div>
+        <div className="auth-story">
           <div className="auth-details">
             <div>
               <span className="auth-feature-icon" aria-hidden="true">

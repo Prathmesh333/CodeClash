@@ -74,7 +74,7 @@ test('opening page is responsive, uses reduced motion and submits provider reque
   const headline = await page.locator('#auth-title').boundingBox();
   const preview = await page.locator('.auth-match').boundingBox();
   expect(Math.abs(theme!.x + theme!.width - card!.x - card!.width)).toBeLessThan(2);
-  expect(Math.abs(headline!.y - card!.y)).toBeLessThan(2);
+  expect(Math.abs(preview!.y + preview!.height - card!.y - card!.height)).toBeLessThan(2);
   expect(Math.abs(headline!.x - preview!.x)).toBeLessThan(2);
   await page.screenshot({ path: 'artifacts/auth-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'Change theme' }).click();
