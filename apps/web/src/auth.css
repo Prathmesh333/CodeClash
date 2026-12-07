@@ -1,4 +1,6 @@
 .auth-page {
+  --auth-width: 1240px;
+  --auth-gutter: 40px;
   min-height: 100dvh;
   background: var(--cc-bg);
   color: var(--cc-text);
@@ -12,9 +14,9 @@
   top: 0;
 }
 .auth-header {
-  max-width: 1440px;
+  max-width: var(--auth-width);
   margin: auto;
-  padding: 30px 56px;
+  padding: 24px var(--auth-gutter);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -34,9 +36,9 @@
   color: var(--cc-blue);
 }
 .auth-layout {
-  max-width: 1240px;
+  max-width: var(--auth-width);
   margin: 8px auto 48px;
-  padding: 0 40px;
+  padding: 0 var(--auth-gutter);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 360px);
   grid-template-areas: "intro access" "story access";
@@ -319,9 +321,11 @@
   }
 }
 @media (max-width: 900px) {
+  .auth-page {
+    --auth-width: 740px;
+  }
   .auth-layout {
     grid-template-columns: 1fr;
-    max-width: 740px;
     grid-template-areas: "intro" "access" "story";
   }
   .auth-access {
@@ -498,12 +502,14 @@
   margin-top: 12px;
 }
 @media (max-width: 1000px) {
+  .auth-page {
+    --auth-gutter: 28px;
+  }
   .auth-layout {
-    padding: 0 28px;
     gap: 36px;
   }
   .auth-header {
-    padding: 25px 28px;
+    padding-block: 25px;
   }
   .auth-access {
     padding: 26px;
@@ -513,8 +519,8 @@
   }
 }
 @media (max-width: 760px) {
-  .auth-header {
-    padding: 22px;
+  .auth-page {
+    --auth-gutter: 22px;
   }
   .auth-header img {
     width: 154px;
@@ -528,7 +534,6 @@
   .auth-layout {
     grid-template-columns: 1fr;
     margin: 4px auto 32px;
-    padding: 0 22px;
     gap: 20px;
   }
   .auth-hero h1 {
@@ -570,6 +575,23 @@
 
 .auth-page .brand-reveal { margin-bottom: 6px; }
 .auth-page .brand-reveal-stage { height: clamp(54px, 7vw, 84px); }
+@media (min-width: 1101px) {
+  .auth-layout {
+    --auth-brand-height: 84px;
+    --auth-heading-gap: 25px;
+    --auth-card-padding: 24px;
+  }
+  .auth-page .brand-reveal-stage {
+    height: var(--auth-brand-height);
+  }
+  .auth-hero h1 {
+    margin-top: var(--auth-heading-gap);
+  }
+  .auth-access {
+    margin-top: calc(var(--auth-brand-height) + var(--auth-heading-gap) - var(--auth-card-padding));
+    padding: var(--auth-card-padding);
+  }
+}
 @media (max-width: 760px) {
   .auth-header { padding-block: 10px; }
   .auth-hero h1 { margin-top: 10px; }

@@ -67,8 +67,17 @@ test('opening page is responsive, uses reduced motion and submits provider reque
   await page.getByLabel('Or use your email').fill('player@example.com');
   await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
   await expect(page.getByRole('status')).toHaveText('Check your inbox.');
-  await page.screenshot({ path: 'artifacts/auth-desktop.png', fullPage: true });
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const theme = await page.getByRole('button', { name: 'Change theme' }).boundingBox();
+  const card = await page.locator('#access').boundingBox();
+  const headline = await page.locator('#auth-title').boundingBox();
+  const cardHeading = await page.locator('#access-title').boundingBox();
+  const preview = await page.locator('.auth-match').boundingBox();
+  expect(Math.abs(theme!.x + theme!.width - card!.x - card!.width)).toBeLessThan(2);
+  expect(Math.abs(headline!.y - cardHeading!.y)).toBeLessThan(2);
+  expect(Math.abs(headline!.x - preview!.x)).toBeLessThan(2);
+  await page.screenshot({ path: 'artifacts/auth-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'Change theme' }).click();
   const picker = page.getByRole('dialog', { name: 'Make the arena yours.' });
   await picker.locator('.theme-option').nth(2).click();
