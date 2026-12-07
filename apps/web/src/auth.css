@@ -13,36 +13,14 @@
   overflow: hidden;
   top: 0;
 }
-.auth-header {
-  max-width: var(--auth-width);
-  margin: auto;
-  padding: 24px var(--auth-gutter);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-}
-.auth-header > div {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-}
-.auth-preview {
-  font-size: 15px;
-  font-weight: 600;
-}
-.auth-preview span {
-  margin-left: 10px;
-  color: var(--cc-blue);
-}
 .auth-layout {
   max-width: var(--auth-width);
-  margin: 8px auto 48px;
+  margin: clamp(36px, 9vh, 96px) auto 48px;
   padding: 0 var(--auth-gutter);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 360px);
   grid-template-areas:
-    "brand brand"
+    "brand theme"
     "intro access"
     "preview access"
     "story story";
@@ -50,6 +28,7 @@
   gap: 20px 48px;
 }
 .auth-brand { grid-area: brand; }
+.auth-theme { grid-area: theme; justify-self: end; align-self: center; }
 .auth-hero { grid-area: intro; }
 .auth-demo { grid-area: preview; min-width: 0; align-self: end; }
 .auth-story {
@@ -334,8 +313,8 @@
     --auth-width: 740px;
   }
   .auth-layout {
-    grid-template-columns: 1fr;
-    grid-template-areas: "brand" "intro" "access" "preview" "story";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand theme" "intro intro" "access access" "preview preview" "story story";
   }
   .auth-access {
     margin-top: 0;
@@ -518,9 +497,6 @@
   .auth-layout {
     gap: 36px;
   }
-  .auth-header {
-    padding-block: 25px;
-  }
   .auth-access {
     padding: 26px;
   }
@@ -532,18 +508,8 @@
   .auth-page {
     --auth-gutter: 22px;
   }
-  .auth-header img {
-    width: 154px;
-  }
-  .auth-header > div {
-    gap: 12px;
-  }
-  .auth-preview {
-    display: none;
-  }
   .auth-layout {
-    grid-template-columns: 1fr;
-    margin: 4px auto 32px;
+    margin: 18px auto 32px;
     gap: 20px;
   }
   .auth-hero h1 {
@@ -582,6 +548,12 @@
 .auth-page .brand-reveal { margin-bottom: 0; }
 .auth-page .brand-reveal-stage { height: clamp(54px, 7vw, 84px); }
 @media (max-width: 760px) {
-  .auth-header { padding-block: 10px; }
   .auth-access { padding: 20px; }
+}
+@media (max-width: 540px) {
+  .auth-page .auth-brand .brand-reveal-stage { gap: 6px; }
+  .auth-page .auth-brand .brand-reveal-symbol-wrap,
+  .auth-page .auth-brand .brand-reveal-symbol { width: 54px; height: 40px; }
+  .auth-page .auth-brand .brand-reveal-name { font-size: clamp(19px, 5.4vw, 29px); }
+  .auth-layout { column-gap: 10px; }
 }

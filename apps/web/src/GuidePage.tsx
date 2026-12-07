@@ -12,7 +12,8 @@ export default function GuidePage() {
         <p>
           CodeClash brings a competitive edge to solving data structures and algorithms problems.
           Play a live one-on-one coding duel, or work through an original question on your own.
-          Practice and public examples run in your browser. Ranked submissions run on the server.
+          In ranked duels, the server judge checks your solution against hidden tests and returns a
+          verified result.
         </p>
         <section>
           <h2>How a coding duel works</h2>
@@ -48,11 +49,10 @@ export default function GuidePage() {
           </p>
         </section>
         <section>
-          <h2>What does browser execution mean?</h2>
+          <h2>How are solutions checked?</h2>
           <p>
-            Your Python code runs on your device through WebAssembly. The first run downloads the
-            Python runtime; later runs can use cached files. Results and execution times depend on
-            your device. A browser-reported pass is not a verified server verdict.
+            Ranked submissions go to the server judge. Public examples, casual checks, and solo
+            practice run on your device. Only a verified ranked result can affect your rating.
           </p>
         </section>
         <section>

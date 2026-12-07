@@ -227,9 +227,6 @@
     opacity: 0;
   }
 }
-.auth-page .auth-header {
-  justify-content: flex-end;
-}
 .brand-loading {
   display: flex;
   align-items: center;

@@ -26,14 +26,12 @@ export default function AuthPage({
       <a className="skip-link" href="#access">
         Skip to sign in
       </a>
-      <header className="auth-header">
-        <div>
-          <ThemePicker />
-        </div>
-      </header>
       <main className="auth-layout">
         <div className="auth-brand">
           <BrandReveal />
+        </div>
+        <div className="auth-theme">
+          <ThemePicker />
         </div>
         <section className="auth-hero" aria-labelledby="auth-title">
           <h1 id="auth-title">
@@ -109,8 +107,8 @@ export default function AuthPage({
                   <path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18" />
                 </svg>
               </span>
-              <strong>Run code in your browser</strong>
-              <p>Write Python and check public examples in a focused workspace.</p>
+              <strong>Get a verified result</strong>
+              <p>Submit Python solutions in ranked duels. The server judge checks them against hidden tests.</p>
             </div>
             <div>
               <span className="auth-feature-icon" aria-hidden="true">
@@ -126,8 +124,8 @@ export default function AuthPage({
                   <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
                 </svg>
               </span>
-              <strong>Make your profile yours</strong>
-              <p>Choose a unique username, an avatar color, and your own bio.</p>
+              <strong>Build your player profile</strong>
+              <p>Choose a username and share your rank and activity when you’re ready.</p>
             </div>
             <div>
               <span className="auth-feature-icon" aria-hidden="true">
@@ -143,12 +141,11 @@ export default function AuthPage({
                   <path d="M8 8h8M8 12h8M8 16h5" />
                 </svg>
               </span>
-              <strong>Keep every result</strong>
+              <strong>Review your matches</strong>
               <p>Revisit completed matches and the problems you played.</p>
             </div>
           </div>
           <p className="auth-alpha">
-            Live Python duels and solo practice.{' '}
             <a href="/how-it-works">How CodeClash works</a>
           </p>
         </div>
