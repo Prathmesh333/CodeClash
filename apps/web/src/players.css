@@ -1,7 +1,4 @@
 .players-page {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
   background: var(--cc-bg);
   color: var(--cc-text);
 }
@@ -48,11 +45,7 @@
 }
 
 .players-main {
-  flex: 1;
   padding: clamp(24px, 4vw, 44px) 0;
-}
-.players-page .site-footer {
-  width: min(100%, 1320px);
 }
 
 .player-content {

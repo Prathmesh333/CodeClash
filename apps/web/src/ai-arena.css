@@ -1,6 +1,5 @@
 .ai-arena {
   color: var(--cc-text);
-  min-height: 100vh;
 }
 .ai-header {
   display: flex;
@@ -23,7 +22,8 @@
 }
 .ai-shell {
   max-width: 1440px;
-  margin: auto;
+  margin-inline: auto;
+  width: 100%;
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
   gap: 48px;

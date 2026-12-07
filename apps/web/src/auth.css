@@ -1,7 +1,6 @@
 .auth-page {
   --auth-width: 1240px;
   --auth-gutter: 40px;
-  min-height: 100dvh;
   background: var(--cc-bg);
   color: var(--cc-text);
 }
