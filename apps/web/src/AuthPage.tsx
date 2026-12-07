@@ -32,8 +32,10 @@ export default function AuthPage({
         </div>
       </header>
       <main className="auth-layout">
-        <section className="auth-hero" aria-labelledby="auth-title">
+        <div className="auth-brand">
           <BrandReveal />
+        </div>
+        <section className="auth-hero" aria-labelledby="auth-title">
           <h1 id="auth-title">
             Put your Python
             <br />
